@@ -66,7 +66,7 @@
 
 ## 검증
 
-- 전체 테스트 **356개** 통과 (shared 240 · phone 96 · glasses 19), 실패 0 — 신규 29개
+- 전체 테스트 **357개** 통과 (shared 241 · phone 97 · glasses 19), 실패 0 — 신규 30개 (`V112ReleaseLiveTest` 1 은 실제 `apk-latest` 응답으로 VERSION_CODE=13 확인)
   - `V112AgencyFilterTest` 18 · `V112AgencyScanTest` 10 · `V112StressSimulationTest` 1(60회)
 - 60회 무작위 스트레스: 매 회차에 실제 중개소 단일 매물과 개인 블로거 시세 글·여러 단지 모음·실거래가 정리·
   급매 리스트·시세 문맥 글을 섞어, **후보가 된 호가는 모두 실제 중개소 단일 매물의 값**이고
