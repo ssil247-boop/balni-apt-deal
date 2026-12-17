@@ -25,6 +25,9 @@ import com.balni.aptdeal.shared.calc.DealMode
  * v1.9 — **급매물은 블로그·웹 게시글의 호가로만 찾는다.** 검색 키 없이 만들어진 `실거래 급락` 카드는
  * 이제 기본으로 만들지 않으므로, v1.8 이하 캐시에 남아 있는 급락 카드·잘못된 기준가 카드를
  * 형식 **5** 로 올려 한 번에 비운다. 읽을 때도 [DealMode.TRADE_DROP] 알림은 옵션을 켠 경우에만 내보낸다.
+ *
+ * v1.10 — 카드마다 **출처 글 링크·작성일**을 남긴다. v1.9 이하 캐시에는 출처가 없어
+ * "이 매물 어디서 찾았어?"에 답할 수 없으므로 형식 **6** 으로 올려 한 번 비운다.
  */
 object AlertCachePolicy {
 
@@ -43,12 +46,15 @@ object AlertCachePolicy {
     /** 급매물=호가 전용 — 검색 키 없이 만든 실거래 급락 카드 정리. v1.9 */
     const val FORMAT_QUOTE_ONLY = 5
 
+    /** 출처 글 링크(`src`)·작성일(`srcDate`)이 들어간 형식 — v1.10 */
+    const val FORMAT_SOURCE_LINK = 6
+
     /** 지금 앱이 쓰는 형식 */
-    const val FORMAT_CURRENT = FORMAT_QUOTE_ONLY
+    const val FORMAT_CURRENT = FORMAT_SOURCE_LINK
 
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보(실거래 급락·기준가 오류 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 블로그·웹 급매물을 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보(출처 없는 카드·실거래 급락·기준가 오류 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 출처 글 링크가 붙은 블로그·웹 급매물을 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =

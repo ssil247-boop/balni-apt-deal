@@ -33,9 +33,13 @@ class AlertCachePolicyTest {
         assertEquals(AlertCachePolicy.FORMAT_DROP_CAP_25, 4)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SPLIT_BY_DONG, 1))
         // v1.9 — 급매물=호가 전용: v1.8 이하 캐시(형식 4, 키 없이 만든 급락 카드)도 한 번 더 비운다
-        assertEquals(5, AlertCachePolicy.FORMAT_CURRENT)
-        assertEquals(AlertCachePolicy.FORMAT_QUOTE_ONLY, AlertCachePolicy.FORMAT_CURRENT)
+        assertEquals(AlertCachePolicy.FORMAT_QUOTE_ONLY, 5)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_DROP_CAP_25, 1))
+        // v1.10 — 출처 글 링크·작성일: v1.9 이하 캐시(형식 5)도 첫 실행 때 한 번 더 비운다
+        assertEquals(AlertCachePolicy.FORMAT_SOURCE_LINK, 6)
+        assertEquals(6, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_QUOTE_ONLY, 2))
+        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SOURCE_LINK, 2))
     }
 
     @Test

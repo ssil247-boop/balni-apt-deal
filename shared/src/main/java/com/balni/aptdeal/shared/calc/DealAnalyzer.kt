@@ -139,6 +139,10 @@ data class DealCandidate(
     val reviewDetail: String = "",
     val blogLink: String = "",
     val imageLink: String = "",
+    /** 이 호가를 적은 원문 글 주소 — 사용자가 출처를 바로 확인한다 (v1.10) */
+    val sourceUrl: String = "",
+    /** 그 글의 작성일 `YYYY.MM.DD` (v1.10) */
+    val sourceDate: String = "",
     val recentTrades: List<TradeRecord> = emptyList(),
     /** 어떻게 찾았는지 — 호가 비교 / 실거래 급락 */
     val mode: DealMode = DealMode.QUOTE,

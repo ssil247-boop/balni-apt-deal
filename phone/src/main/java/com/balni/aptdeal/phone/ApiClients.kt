@@ -162,11 +162,20 @@ object ApiClients {
         }
     }
 
-    /** 네이버 블로그 검색 (공식 API) */
+    /**
+     * 네이버 블로그 검색 (공식 API)
+     *
+     * v1.10 — `sort=sim` → **`sort=date`**. 급매 글은 최신글이 곧 지금 있는 매물이라,
+     * 정확도순으로 오래된 글·칼럼이 먼저 오면 이미 팔린 가격를 호가로 읽게 된다.
+     */
     fun fetchNaverBlog(clientId: String, clientSecret: String, query: String, display: Int = 10): Result<String> {
-        val url = "$NAVER_BLOG?query=${URLEncoder.encode(query, "UTF-8")}&display=$display&sort=sim"
+        val url = naverBlogUrl(query, display)
         return requestText(url, mapOf("X-Naver-Client-Id" to clientId, "X-Naver-Client-Secret" to clientSecret), authLabel = "네이버")
     }
+
+    /** 네이버 블로그 검색 주소 — `sort=date`(최신순). */
+    fun naverBlogUrl(query: String, display: Int = 10): String =
+        "$NAVER_BLOG?query=${URLEncoder.encode(query, "UTF-8")}&display=$display&sort=date"
 
     /** 네이버 이미지 검색 (평면도) */
     fun fetchNaverImage(clientId: String, clientSecret: String, query: String, display: Int = 3): Result<String> {
@@ -174,17 +183,27 @@ object ApiClients {
         return requestText(url, mapOf("X-Naver-Client-Id" to clientId, "X-Naver-Client-Secret" to clientSecret), authLabel = "네이버")
     }
 
-    /** v1.3 — 카카오 블로그 검색 (공식 API, REST API 키) */
+    /**
+     * v1.3 — 카카오 블로그 검색 (공식 API, REST API 키)
+     *
+     * v1.10 — `sort=accuracy` → **`sort=recency`**. 최신 글을 먼지저 오게 해 최근 매물 글을 먼저 본다.
+     */
     fun fetchKakaoBlog(restKey: String, query: String, size: Int = 10): Result<String> {
-        val url = "$KAKAO_BLOG?query=${URLEncoder.encode(query, "UTF-8")}&size=${size.coerceIn(1, 50)}&sort=accuracy"
-        return requestText(url, kakaoHeaders(restKey), authLabel = "카카오")
+        return requestText(kakaoBlogUrl(query, size), kakaoHeaders(restKey), authLabel = "카카오")
     }
 
-    /** v1.3 — 카카오 웹 문서 검색 (블로그가 비었을 때 보완) */
+    /** 카카오 블로그 검색 주소 — `sort=recency`(최신순) */
+    fun kakaoBlogUrl(query: String, size: Int = 10): String =
+        "$KAKAO_BLOG?query=${URLEncoder.encode(query, "UTF-8")}&size=${size.coerceIn(1, 50)}&sort=recency"
+
+    /** v1.3 — 카카오 웹 문서 검색 (블로그가 비었을 때 보완) — v1.10 부터 최신순 */
     fun fetchKakaoWeb(restKey: String, query: String, size: Int = 5): Result<String> {
-        val url = "$KAKAO_WEB?query=${URLEncoder.encode(query, "UTF-8")}&size=${size.coerceIn(1, 50)}"
-        return requestText(url, kakaoHeaders(restKey), authLabel = "카카오")
+        return requestText(kakaoWebUrl(query, size), kakaoHeaders(restKey), authLabel = "카카오")
     }
+
+    /** 카카오 웹 문서 검색 주소 — `sort=recency`(최신순) */
+    fun kakaoWebUrl(query: String, size: Int = 5): String =
+        "$KAKAO_WEB?query=${URLEncoder.encode(query, "UTF-8")}&size=${size.coerceIn(1, 50)}&sort=recency"
 
     private fun kakaoHeaders(restKey: String): Map<String, String> =
         mapOf("Authorization" to "KakaoAK ${restKey.trim()}")

@@ -750,6 +750,15 @@ class MainActivity : AppCompatActivity() {
             card.findViewById<TextView>(R.id.cardCompare).text = DealCardTexts.compare(alert)
             card.findViewById<TextView>(R.id.cardReview).text = DealCardTexts.review(alert)
             card.findViewById<TextView>(R.id.cardTrades).text = DealCardTexts.trades(alert)
+            // v1.10 — 이 호가를 적은 원문 글: 작성일 줄 + [출처 글] 버튼 (없으면 줄 숨김)
+            val sourceText = DealCardTexts.source(alert)
+            val sourceRow = card.findViewById<View>(R.id.cardSourceRow)
+            val sourceButton = card.findViewById<Button>(R.id.btnSource)
+            card.findViewById<TextView>(R.id.cardSource).text = sourceText
+            val hasSource = alert.sourceUrl.isNotBlank()
+            sourceRow.visibility = if (sourceText.isBlank() && !hasSource) View.GONE else View.VISIBLE
+            sourceButton.visibility = if (hasSource) View.VISIBLE else View.GONE
+            sourceButton.setOnClickListener { openUrl(alert.sourceUrl) }
             card.findViewById<Button>(R.id.btnNaverLand).setOnClickListener {
                 openUrl(DealLinks.naverLand(alert.aptName, alert.locationLine()))
             }

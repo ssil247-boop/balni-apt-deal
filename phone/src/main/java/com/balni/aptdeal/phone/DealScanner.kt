@@ -14,6 +14,7 @@ import com.balni.aptdeal.shared.parse.KakaoSearchParser
 import com.balni.aptdeal.shared.parse.NaverBlogParser
 import com.balni.aptdeal.shared.protocol.DealAlert
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /** 스캐너가 바깥과 이야기하는 통로 — 실제 앱은 공식 API, 테스트는 가짜 데이터를 넣는다. */
@@ -60,13 +61,15 @@ data class ScanResult(
 )
 
 /**
- * 급매 스캔 파이프라인. (v1.9 — **급매물은 블로그·웹 게시글의 호가로만 찾는다**)
+ * 급매 스캔 파이프라인. (v1.10 — **최근 30일 실제 매물 글의 호가만** 쓴다)
  *
  * **호가 모드** (네이버 또는 카카오 검색 키가 있을 때)
  *  1) 고른 지역·기간의 실거래가를 모아 단지+타입으로 묶는다
  *  2) 평형 필터를 적용하고, 최근 거래가 있는 단지부터 본다(검색 호출 수를 제한)
- *  3) "단지명 급매" 글에서 그 평형의 호가를 뽑아 기준 실거래가와 비교한다
- *  4) 기준(임계값)보다 낮으면 후보로 만들고, "실거주 후기" 글에서 한 줄 요약을 붙인다
+ *  3) "단지명 급매" 글 중 **최근 30일 이내이면서 실제 매물 글**에서만 그 평형의 호가를 뽑는다
+ *     ([NaverBlogParser.listingSnippets] — 오래된 글·칼럼·홍보글은 호가에서 뺀다)
+ *  4) 기준(임계값)보다 낮으면 후보로 만들고, 그 호가를 적은 글의 **주소·작성일**을 카드에 붙인다
+ *  5) "실거주 후기" 글에서 한 줄 요약을 붙인다
  *
  * **검색 키가 없을 때** — 급매 후보를 **만들지 않는다**. "최근 3개월 최저 실거래가"는 매물이 아니라
  * 이미 팔린 거래이므로 급매물로 소개하면 안 된다(성실님 지적: "낮은 실거래가 소개는 뭐야").
@@ -140,21 +143,28 @@ class DealScanner(
                 // v1.7 — 같은 이름 다른 동네 단지의 글이 섞이지 않게 **동 이름**까지 붙여 검색한다
                 val snippets = blogs.blog(quoteQuery(group), 10)
                 val pyeong = group.areaInfo.pyeong.roundToInt()
+                // v1.10 — 최근 30일 이내 실제 매물 글만 호가 대상으로 본다
+                //   (오래된 글·"체감 유동성" 같은 칼럼·홍보글의 숫자를 호가로 읽지 않는다)
+                val listings = NaverBlogParser.listingSnippets(snippets, today)
                 // 이 평형을 말한 글의 호가만 쓴다 — 다른 평형 급매 글은 후보에서 뺀다
-                val prices = NaverBlogParser.pricesForArea(snippets, group.excluUseAr, pyeong) ?: emptyList()
+                val priceSources = NaverBlogParser.priceSources(listings, group.excluUseAr, pyeong) ?: emptyList()
                 val benchmark = DealAnalyzer.benchmark(group.records) ?: continue
                 if (benchmark.priceWon <= 0L) continue
                 // v1.7 → v1.8 — 기준가 대비 25% 이상 낮은 호가는 다른 단지·전세·오타로 보고 버린다.
                 //        (10억 단지에 3억 매물 → 호가에서 제외, 정상 3~24% 급매만 남긴다)
-                val sanePrices = prices.filter { isPlausibleAsking(it, benchmark.priceWon) }
-                val asked = sanePrices.minOrNull() ?: continue
+                val sanePrices = priceSources.filter { isPlausibleAsking(it.priceWon, benchmark.priceWon) }
+                // 가장 낮은 호가 하나 — 그 금액을 적은 글을 출처로 삼는다
+                val best = sanePrices.minByOrNull { it.priceWon } ?: continue
+                val asked = best.priceWon
                 val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
                 if (candidate.bargain.diffPct >= DealAnalyzer.MAX_ABNORMAL_DROP_PCT) continue
                 if (!candidate.bargain.isBargain) continue
 
                 var review = ""
                 var reviewDetail = ""
-                var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName, "급매", group.location)
+                val sourceUrl = best.snippet.link
+                val sourceDate = sourceDateText(best.snippet.postDate)
+                var blogLink = sourceUrl.ifBlank { DealLinks.naverBlog(group.aptName, "급매", group.location) }
                 if (fetchReviews) {
                     apiCalls++
                     val reviewSnippets = blogs.blog(reviewQuery(group), 5)
@@ -164,7 +174,15 @@ class DealScanner(
                         blogLink = reviewSnippets.first().link
                     }
                 }
-                quoteCandidates.add(candidate.copy(review = review, reviewDetail = reviewDetail, blogLink = blogLink))
+                quoteCandidates.add(
+                    candidate.copy(
+                        review = review,
+                        reviewDetail = reviewDetail,
+                        blogLink = blogLink,
+                        sourceUrl = sourceUrl,
+                        sourceDate = sourceDate
+                    )
+                )
                 if (quoteCandidates.size >= maxCandidates) break
             }
         }
@@ -225,8 +243,11 @@ class DealScanner(
         return dropPct < DealAnalyzer.MAX_ABNORMAL_DROP_PCT
     }
 
-    /** 급매 글 검색어 — `법정동 단지명 급매` (동을 모르면 단지명만). (v1.7) */
-    private fun quoteQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
+    /** 글 작성일 `YYYYMMDD` → 카드에 보이는 `YYYY.MM.DD`. 형식이 다르면 빈 문자열. (v1.10) */
+    private fun sourceDateText(raw: String): String =
+        NaverBlogParser.parsePostDate(raw)?.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")).orEmpty()
+
+    /** 급매 글 검색어 — `법정동 단지명 급매` (동을 모르면 단지명만). (v1.7) */    private fun quoteQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
         listOf(group.umdNm.trim(), group.aptName.trim(), "급매").filter { it.isNotEmpty() }.joinToString(" ")
 
     /** 실거주 후기 검색어 — `법정동 단지명 실거주 후기`. (v1.7) */

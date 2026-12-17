@@ -152,7 +152,7 @@ def switch_row(d, x, y, w, label, on, size=28):
     return y + th
 
 
-def build_phone_preview():
+def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False):
     W, H = 1080, 6600
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -401,13 +401,25 @@ def build_phone_preview():
     tw = d.textlength(lab, font=font(SANS, 24))
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
     iy += 80
-    # v1.6 — 바로가기 검색어에 시·구·동이 들어간다 ("위치가 떠야 매물검색이 되지")
-    for line in wrap_draw(
-            d,
-            "바로가기 검색어: 인천 연수구 송도동 송도더샵센트럴파크 (지역 + 단지명)",
-            font(SANS, 23), inner_x2 - ix - 26):
-        d.text((ix, iy), line, font=font(SANS, 23), fill=DIM)
-        iy += 32
+    # v1.10 — 바로가기 검색어 자리에 출처 줄 + [출처 글] 버튼을 그린다
+    if v110:
+        src = "출처 글 2026.12.10 작성"
+        f_src = font(SANS, 22)
+        d.text((ix, iy + 12), src, font=f_src, fill=DIM)
+        lab_src = "[출처 글]"
+        sw = d.textlength(lab_src, font=f_src) + 30
+        sx = max(ix + d.textlength(src, font=f_src) + 18, inner_x2 - 26 - sw)
+        rounded(d, [sx, iy, sx + sw, iy + 46], radius=16, fill=SURFACE, outline=PRIMARY, width=2)
+        d.text((sx + 15, iy + 11), lab_src, font=f_src, fill=PRIMARY)
+        iy += 54
+    else:
+        # v1.6 — 바로가기 검색어에 시·구·동이 들어간다 ("위치가 떠야 매물검색이 되지")
+        for line in wrap_draw(
+                d,
+                "바로가기 검색어: 인천 연수구 송도동 송도더샵센트럴파크 (지역 + 단지명)",
+                font(SANS, 23), inner_x2 - ix - 26):
+            d.text((ix, iy), line, font=font(SANS, 23), fill=DIM)
+            iy += 32
 
     # v1.9 — 검색 키가 없을 때의 화면: 낮은 실거래가를 급매물로 보여 주지 않는다
     cy += 600
@@ -435,39 +447,74 @@ def build_phone_preview():
         iy += 32
     y += ch + 26
 
-    # 6-2) v1.9 — 급매물=호가 전용 · 실거래가 정확도 수정 설명 카드
-    ch = 940
-    card(y, ch)
-    cy = y + 30
-    d.text((cx, cy), "v1.9 급매물은 게시글 호가로만 · 실거래가 정확도 수정", font=f_card_title, fill=TEXT)
-    cy += 54
-    for line in wrap_draw(
-            d,
-            "「급매물소개라고 말은 하면서 낮은 실거래가 소개는 뭐야」 / 「아직도 실거래가 틀려」 — 급매 후보는 블로그·웹 게시글의 호가에서만 만들고, 실거래가는 페이지·층·면적·이상치를 고쳐 다시 계산합니다.",
-            font(SANS, 25), inner_x2 - cx):
-        d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
-        cy += 34
-    cy += 16
-    rows = (
-        ("급매물은 호가만", "키 없이 만든 '최근 3개월 최저 실거래' 카드는 기본으로 만들지 않음", "제외"),
-        ("한 달 페이지 전부", "totalCount 만큼 최대 10페이지 — 잘린 거래 없이 기준가 계산", "수정"),
-        ("1층 · 상한 이상치", "2층 이상 정상 거래 우선 · 중위가보다 40% 이상 높은 거래도 제외", "수정"),
-        ("59.84 · 59.93㎡", "1㎡ 단위로 묶어 같은 타입 표본 합산 (84㎡·59㎡는 분리)", "수정"),
-        ("v1.8 이하 캐시", "형식 5로 올려 급락·기준가 오류 카드 첫 실행 시 자동 정리", "정리"),
-    )
-    for title, why, verdict in rows:
-        rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
-        color = STOP if verdict == "제외" else PRIMARY
-        d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
-        tw = d.textlength(verdict, font=font(SANS, 24)) + 30
-        rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
-                fill="#FDECEC" if verdict == "제외" else TAG_LOW)
-        d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
-        for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
-            d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
-            break
-        cy += 124
-    y += ch + 26
+    if v110:
+        # 6-2) v1.10 — 최근 글·실제 매물 글만 · 카드에 출처 글 링크
+        ch = 940
+        card(y, ch)
+        cy = y + 30
+        d.text((cx, cy), "v1.10 최근 30일 매물 글만 · 출처 글 링크", font=f_card_title, fill=TEXT)
+        cy += 54
+        for line in wrap_draw(
+                d,
+                "「이 매물은 어디서 찾은 거야? 네이버부동산·호갱노노에도 매물 없던데」 — 오래된 글·홍보 칼럼의 숫자를 호가로 읽던 문제를 고치고, 카드마다 그 호가를 적은 원문 글을 붙입니다.",
+                font(SANS, 25), inner_x2 - cx):
+            d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+            cy += 34
+        cy += 16
+        rows = (
+            ("최근 30일 글만", "작성일이 없거나 30일이 지난 글의 금액은 호가로 쓰지 않음", "수정"),
+            ("홍보·칼럼 글 제외", "'체감 유동성'·입지 분석·청약·전망·총정리 글이 섞이면 그 숫자는 버림", "제외"),
+            ("최신순 검색", "네이버 sort=date · 카카오 sort=recency 로 지금 매물 글부터", "수정"),
+            ("출처 글 링크", "카드에 작성일(YYYY.MM.DD) + [출처 글] 버튼 — 원문 글로 바로 이동", "추가"),
+            ("v1.9 이하 캐시", "형식 6으로 올려 출처 없는 예전 카드 첫 실행 시 자동 정리", "정리"),
+        )
+        for title, why, verdict in rows:
+            rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+            color = STOP if verdict == "제외" else PRIMARY
+            d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
+            tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+            rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                    fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+            d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+            for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+                d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+                break
+            cy += 124
+        y += ch + 26
+    else:
+        # 6-2) v1.9 — 급매물=호가 전용 · 실거래가 정확도 수정 설명 카드
+        ch = 940
+        card(y, ch)
+        cy = y + 30
+        d.text((cx, cy), "v1.9 급매물은 게시글 호가로만 · 실거래가 정확도 수정", font=f_card_title, fill=TEXT)
+        cy += 54
+        for line in wrap_draw(
+                d,
+                "「급매물소개라고 말은 하면서 낮은 실거래가 소개는 뭐야」 / 「아직도 실거래가 틀려」 — 급매 후보는 블로그·웹 게시글의 호가에서만 만들고, 실거래가는 페이지·층·면적·이상치를 고쳐 다시 계산합니다.",
+                font(SANS, 25), inner_x2 - cx):
+            d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+            cy += 34
+        cy += 16
+        rows = (
+            ("급매물은 호가만", "키 없이 만든 '최근 3개월 최저 실거래' 카드는 기본으로 만들지 않음", "제외"),
+            ("한 달 페이지 전부", "totalCount 만큼 최대 10페이지 — 잘린 거래 없이 기준가 계산", "수정"),
+            ("1층 · 상한 이상치", "2층 이상 정상 거래 우선 · 중위가보다 40% 이상 높은 거래도 제외", "수정"),
+            ("59.84 · 59.93㎡", "1㎡ 단위로 묶어 같은 타입 표본 합산 (84㎡·59㎡는 분리)", "수정"),
+            ("v1.8 이하 캐시", "형식 5로 올려 급락·기준가 오류 카드 첫 실행 시 자동 정리", "정리"),
+        )
+        for title, why, verdict in rows:
+            rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+            color = STOP if verdict == "제외" else PRIMARY
+            d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
+            tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+            rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                    fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+            d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+            for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+                d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+                break
+            cy += 124
+        y += ch + 26
 
     # 7) 정보·후원·업데이트 카드
     ch = 740
@@ -482,7 +529,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.9)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), f"최신 버전 사용 중 ({version})", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -507,11 +554,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.9 (versionCode 10) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), f"v{version} (versionCode {version_code}) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_9.png")
+    out = os.path.join(OUT, out_name)
     img.save(out)
     return out
 
@@ -574,5 +621,6 @@ def build_manual_dialog_preview():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     print(build_phone_preview())
+    print(build_phone_preview(version="1.10", version_code=11, out_name="preview_phone_v1_10.png", v110=True))
     print(build_manual_dialog_preview())
     print(build_glasses_preview())

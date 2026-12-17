@@ -49,6 +49,10 @@ object Protocol {
     const val DROP_MONTHS = "dropMonths"
     /** v1.5 — 시·구·동 위치 — 예: `인천 서해구 청라동` */
     const val LOCATION = "loc"
+    /** v1.10 — 호가를 적은 원문 글 주소 */
+    const val SOURCE_URL = "src"
+    /** v1.10 — 그 글의 작성일 `YYYY.MM.DD` */
+    const val SOURCE_DATE = "srcDate"
 
     // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
     /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
@@ -166,7 +170,11 @@ data class DealAlert(
     /** 실거래 급락 모드에서 '최근'으로 본 개월 수 */
     val dropMonths: Int = 0,
     /** v1.5 — 시·구·동 위치 — 예: `인천 서해구 청라동` (모르면 빈 문자열) */
-    val location: String = ""
+    val location: String = "",
+    /** v1.10 — 이 호가를 적은 원문 글 주소 (모르면 빈 문자열) */
+    val sourceUrl: String = "",
+    /** v1.10 — 원문 글 작성일 `YYYY.MM.DD` (모르면 빈 문자열) */
+    val sourceDate: String = ""
 ) {
     val isLower: Boolean get() = diffWon > 0L
 
@@ -200,6 +208,15 @@ data class DealAlert(
 
     /** 급락 모드에서 값이 무었인지 — "최근 3개월 최저 실거래" (호가 모드는 빈 문자열) */
     fun priceLabel(): String = if (isDrop) "최근 ${if (dropMonths > 0) dropMonths else 3}개월 최저 실거래" else "매물"
+
+    /**
+     * 출처 한 줄 — `출처 글 2026.12.10 작성` (v1.10)
+     * 원문 주소가 없으면 빈 문자열(카드에서 출처줄을 숨긴다).
+     */
+    fun sourceLine(): String {
+        if (sourceUrl.isBlank()) return ""
+        return if (sourceDate.isBlank()) "출처 글 (작성일 미확인)" else "출처 글 $sourceDate 작성"
+    }
 
     /** 카드 배지 — "5.2% 낮음" / "실거래 급락 5.2%" */
     fun badgeText(): String =
@@ -247,7 +264,9 @@ data class DealAlert(
                 },
                 mode = c.mode,
                 dropMonths = c.dropMonths,
-                location = c.location
+                location = c.location,
+                sourceUrl = c.sourceUrl,
+                sourceDate = c.sourceDate
             )
         }
 
@@ -343,6 +362,8 @@ object DealCodec {
         sb.append(q(Protocol.MODE)).append(':').append(q(alert.mode.code)).append(',')
         sb.append(q(Protocol.DROP_MONTHS)).append(':').append(alert.dropMonths).append(',')
         sb.append(q(Protocol.LOCATION)).append(':').append(q(alert.location)).append(',')
+        sb.append(q(Protocol.SOURCE_URL)).append(':').append(q(alert.sourceUrl)).append(',')
+        sb.append(q(Protocol.SOURCE_DATE)).append(':').append(q(alert.sourceDate)).append(',')
         sb.append(q(Protocol.TRADES)).append(":[")
         alert.recentTrades.forEachIndexed { index, (date, price) ->
             if (index > 0) sb.append(',')
@@ -512,7 +533,9 @@ object DealCodec {
             recentTrades = trades,
             mode = DealMode.fromCode(map.str(Protocol.MODE)),
             dropMonths = map.num(Protocol.DROP_MONTHS).toInt(),
-            location = map.str(Protocol.LOCATION)
+            location = map.str(Protocol.LOCATION),
+            sourceUrl = map.str(Protocol.SOURCE_URL),
+            sourceDate = map.str(Protocol.SOURCE_DATE)
         )
     }
 

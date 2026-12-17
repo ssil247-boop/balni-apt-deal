@@ -1,6 +1,8 @@
 package com.balni.aptdeal.shared.parse
 
 import com.balni.aptdeal.shared.calc.WonFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** 네이버 블로그 검색 결과 한 건 (HTML 태그 제거 후) */
 data class BlogSnippet(
@@ -49,6 +51,45 @@ object NaverBlogParser {
     /** 이 글자 뒤는 새 맥락으로 본다(다른 금액·괄호·줄바꿈). */
     private const val CONTEXT_BREAKS = "()[]{}·/\n,;:"
 
+    /**
+     * 글의 최대 나이(일). (v1.10)
+     *
+     * 30일이 지난 글은 이미 팔렸거나 값을 올린 매물일 가능성이 커서 호가로 쓰지 않는다.
+     * (성실님 신고: 네이버부동산·호갱노노에 없는 2억 매물 카드 — 오래된 칼럼·홍보글의 숫자를 호가로 읽었다.)
+     */
+    const val MAX_POST_AGE_DAYS = 30
+
+    /**
+     * 실제 매물 글이 아닌 **칼럼·분석·홍보글** 낱말. (v1.10)
+     *
+     * 이런 낱말이 하나라도 있으면 그 글의 숫자는 호가로 쓰지 않는다.
+     * 예: "…빠르며 실거주·임대 모두에서 '체감 유동성'을 제공합니다" — 2억은 홍보 문구 속 숫자였다.
+     */
+    private val NON_LISTING_WORDS = listOf(
+        "체감 유동성", "유동성", "입지 분석", "입지분석", "청약",
+        "분양가 상한제", "분양가상한제", "상한제", "전망", "총정리", "칼럼",
+        "시장 분석", "시장분석", "매크로"
+    )
+
+    /** 영문 약어는 대소문자를 구분한다 — 소문자 `ai` 가 다른 낱말 속에 섞이는 것을 막기 위해 */
+    private val NON_LISTING_LATIN = listOf("AI", "프로모션", "이벤트")
+
+    /**
+     * 실제 매물 글다운 **구체 단서**. (v1.10)
+     *
+     * 이 중 하나도 없는 글은 추상적인 설명뿐인 글로 보고 호가에서 뺀다.
+     */
+    private val LISTING_CLUES = listOf(
+        "급매", "매물", "층", "동", "문의", "연락", "중개", "공인중개",
+        "올수리", "입주", "매매", "호가"
+    )
+
+    /** `24평` 처럼 평형을 적은 글 */
+    private val AREA_IN_TEXT = Regex("\\d{1,3}\\s*평")
+
+    /** `8억 5,000만원` 처럼 금액을 적은 글 */
+    private val PRICE_IN_TEXT = Regex("\\d[\\d,]*\\s*억|\\d[\\d,]*\\s*만\\s*원?")
+
     fun parseItems(json: String): List<BlogSnippet> {
         val root = MiniJson.parseObject(json) ?: return emptyList()
         val items = root["items"].asList()
@@ -75,6 +116,57 @@ object NaverBlogParser {
             .replace("&amp;", "&")
         return decoded.replace(Regex("\\s+"), " ").trim()
     }
+
+    /**
+     * 검색 결과의 작성일(`YYYYMMDD`)을 날짜로. 형식이 다르면 null. (v1.10)
+     */
+    fun parsePostDate(raw: String): LocalDate? {
+        val digits = raw.trim().take(8)
+        if (digits.length != 8 || !digits.all { it.isDigit() }) return null
+        return runCatching { LocalDate.parse(digits, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
+    }
+
+    /**
+     * **오늘 기준 [maxDays]일 이내 글**인가. (v1.10)
+     *
+     * 날짜가 비었거나 형식이 다르면(언제 쓴 글인지 알 수 없으면) 오래된 글로 보고 제외한다.
+     * 미래 날짜(시계 오차·오타)도 제외한다. 경계 — 30일 전 글까지는 통과한다.
+     */
+    fun isRecentPost(postDate: String, today: LocalDate, maxDays: Int = MAX_POST_AGE_DAYS): Boolean {
+        val date = parsePostDate(postDate) ?: return false
+        if (date.isAfter(today)) return false
+        return !date.isBefore(today.minusDays(maxDays.toLong()))
+    }
+
+    /**
+     * 이 글이 **실제 매물 글**인가. (v1.10)
+     *
+     *  · 칼럼·분석·홍보 낱말([NON_LISTING_WORDS])이 있으면 매물 글이 아니다
+     *  · 급매·매물·층·문의 같은 구체 단서([LISTING_CLUES])가 하나도 없으면 추상 문구뿐인 글로 본다
+     */
+    fun isListingPost(text: String): Boolean {
+        val t = text.replace('\u00A0', ' ').trim()
+        if (t.isBlank()) return false
+        if (NON_LISTING_WORDS.any { t.contains(it, ignoreCase = true) }) return false
+        if (NON_LISTING_LATIN.any { t.contains(it) }) return false
+        // 평형과 금액을 함께 적은 글은 구체적인 매물 글이다 ("역삼자이 34평 9억")
+        if (AREA_IN_TEXT.containsMatchIn(t) && PRICE_IN_TEXT.containsMatchIn(t)) return true
+        return LISTING_CLUES.any { t.contains(it) }
+    }
+
+    /**
+     * 호가로 쓸 수 있는 글만 — **최근 [maxDays]일 이내 + 실제 매물 글**. (v1.10)
+     */
+    fun listingSnippets(
+        snippets: List<BlogSnippet>,
+        today: LocalDate,
+        maxDays: Int = MAX_POST_AGE_DAYS
+    ): List<BlogSnippet> = snippets.filter {
+        isRecentPost(it.postDate, today, maxDays) && isListingPost(it.text)
+    }
+
+    /** 금액 하나와 그것을 적은 글 — 카드의 출처 링크·작성일이 된다. (v1.10) */
+    data class PriceSource(val priceWon: Long, val snippet: BlogSnippet)
 
     /**
      * 글에서 금액을 뽑는다. 금액 뒤에 '만원/억' 이 붙은 것만 인정해
@@ -229,12 +321,18 @@ object NaverBlogParser {
      *  · 평형을 전혀 언급하지 않은 글은 쓸 수 있다(글쓴이가 평수를 안 적은 경우).
      *  · 다른 평형만 언급한 글뿐이면 null — 이 타입의 호가로 볼 수 없다.
      */
-    fun pricesForArea(snippets: List<BlogSnippet>, excluUseAr: Double, pyeong: Int): List<Long>? {
+    fun pricesForArea(snippets: List<BlogSnippet>, excluUseAr: Double, pyeong: Int): List<Long>? =
+        priceSources(snippets, excluUseAr, pyeong)?.map { it.priceWon }
+
+    /**
+     * [pricesForArea] 와 같은 규칙으로 금액을 뽑되, **그 금액을 적은 글**까지 함께 돌려준다. (v1.10)
+     * 카드의 `출처 글` 링크·작성일을 정확히 그 글에서 가져오기 위해서다.
+     */
+    fun priceSources(snippets: List<BlogSnippet>, excluUseAr: Double, pyeong: Int): List<PriceSource>? {
         val matched = snippets.filter { mentionsArea(it.text, excluUseAr, pyeong) }
-        if (matched.isNotEmpty()) return matched.flatMap { extractPrices(it.text) }.map { it.priceWon }
-        val neutral = snippets.filter { !mentionsAnyArea(it.text) }
-        if (neutral.isEmpty()) return null
-        return neutral.flatMap { extractPrices(it.text) }.map { it.priceWon }
+        val pool = if (matched.isNotEmpty()) matched else snippets.filter { !mentionsAnyArea(it.text) }
+        if (pool.isEmpty()) return null
+        return pool.flatMap { s -> extractPrices(s.text).map { PriceSource(it.priceWon, s) } }
     }
 
     /** 이미지 검색 결과 첫 장의 링크 (평면도 미리보기) */

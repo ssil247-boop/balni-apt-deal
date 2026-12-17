@@ -27,6 +27,11 @@ object DealCardTexts {
     /** `2026.11.18 실거래 9억원 대비 5,000만원(5.6%) 낮음` */
     fun compare(alert: DealAlert): String = alert.comparisonLine()
 
+    /**
+     * 출처 줄 — `출처 글 2026.12.10 작성`. 원문 주소가 없으면 빈 문자열(줄을 숨긴다). (v1.10)
+     */
+    fun source(alert: DealAlert): String = alert.sourceLine()
+
     /** 실거주 후기 — 없으면 왜 없는지 알려 준다 */
     fun review(alert: DealAlert): String = alert.review.ifBlank {
         if (alert.isDrop) "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)"
@@ -39,13 +44,14 @@ object DealCardTexts {
         return if (text.isBlank()) "최근 실거래 없음" else "최근 실거래: $text"
     }
 
-    /** 카드에 실제로 그리는 줄 — 위치가 맨 앞이다 (v1.5) */
+    /** 카드에 실제로 그리는 줄 — 위치가 맨 앞이다 (v1.5), 출처줄은 호가 글 링크가 있을 때만 (v1.10) */
     fun lines(alert: DealAlert): List<String> = listOf(
         location(alert),
         "${alert.aptName} ${badge(alert)}",
         area(alert),
         price(alert),
         compare(alert),
+        source(alert),
         review(alert),
         trades(alert)
     ).filter { it.isNotBlank() }
