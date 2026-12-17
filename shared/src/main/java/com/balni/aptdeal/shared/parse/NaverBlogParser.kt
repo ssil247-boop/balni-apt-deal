@@ -29,6 +29,26 @@ object NaverBlogParser {
     private const val MIN_WON = 30_000_000L      // 3,000만원
     private const val MAX_WON = 5_000_000_000L   // 50억원
 
+    /**
+     * 금액 **바로 앞**에서 보면 매매가가 아닌 낱말. (v1.7)
+     *
+     * `전세 3억`, `보증금 3억`, `대출 2억` 을 매매 호가로 읽으면 10억대 단지에 3억 급매가 있는 것처럼
+     * 보인다(성실님 신고: "3억대라는데 네이버부동산에선 10억대").
+     */
+    private val NON_SALE_WORDS = listOf(
+        "분양권프리미엄", "프리미엄", "반전세", "전세", "월세", "보증금", "보증",
+        "대출", "융자", "실투자", "투자금", "계약금", "중도금", "잔금", "관리비"
+    )
+
+    /** 같은 문맥에서 이 낱말이 더 가까이 있으면 매매가로 본다. */
+    private val SALE_WORDS = listOf("매매가", "매매", "급매", "시세", "호가", "매물", "분양가")
+
+    /** 금액 앞을 몇 자까지 볼지 — "전세 3억" 의 키워드와 금액 사이 거리 */
+    private const val CONTEXT_CHARS = 15
+
+    /** 이 글자 뒤는 새 맥락으로 본다(다른 금액·괄호·줄바꿈). */
+    private const val CONTEXT_BREAKS = "()[]{}·/\n,;:"
+
     fun parseItems(json: String): List<BlogSnippet> {
         val root = MiniJson.parseObject(json) ?: return emptyList()
         val items = root["items"].asList()
@@ -72,6 +92,8 @@ object NaverBlogParser {
                 "|(?<![\\d,])(\\d{1,3}(?:,\\d{3})+|\\d{4,6})\\s*만\\s*원?"
         )
         for (m in pattern.findAll(normalized)) {
+            // v1.7 — 전세·보증금·대출 같은 금액은 매매 호가가 아니다
+            if (isNonSaleAmount(normalized, m.range.first)) continue
             if (m.groupValues[1].isNotEmpty()) {
                 val eok = m.groupValues[1].toLongOrNull() ?: continue
                 var won = eok * 100_000_000L
@@ -87,6 +109,31 @@ object NaverBlogParser {
             }
         }
         return mentions.distinctBy { it.priceWon }
+    }
+
+    /**
+     * 금액 앞 [CONTEXT_CHARS] 자 문맥만 보고 **매매가가 아닌 금액**인지 판단한다. (v1.7)
+     *
+     *  · `전세 3억` · `보증금 3억` · `대출 2억` · `융자 2억` · `계약금 1억` → 매매가 아님
+     *  · `매매 8억 5,000 (전세 4억)` → `8억 5,000` 은 남고 `전세 4억` 만 빠진다
+     *  · `전세 4억 매매 8억` → `8억` 은 매매가(더 가까운 낱말이 `매매`)
+     *
+     * 괄호·쉼표·줄바꿈 뒤는 새 문맥으로 본다(금액이 여럿 나열된 글에서 앞 금액의 낱말이
+     * 다음 금액에 붙지 않게). 낱말과 금액 사이에 **다른 금액**이 있으면(「대출 2억 끼고 10억」)
+     * 그 낱말은 앞 금액의 것이므로 이 금액은 매매가로 본다.
+     */
+    internal fun isNonSaleAmount(text: String, start: Int): Boolean {
+        if (start <= 0) return false
+        val from = maxOf(0, start - CONTEXT_CHARS)
+        var window = text.substring(from, start)
+        val cut = window.indexOfLast { it in CONTEXT_BREAKS }
+        if (cut >= 0) window = window.substring(cut + 1)
+        val nonSaleAt = NON_SALE_WORDS.maxOfOrNull { window.lastIndexOf(it) } ?: -1
+        if (nonSaleAt < 0) return false
+        // 낱말 뒤에 숫자가 있으면 그 낱말은 앞 금액를 꾸미는 말이다 — 이 금액은 매매가로 본다
+        if (window.substring(nonSaleAt).any { it.isDigit() }) return false
+        val saleAt = SALE_WORDS.maxOfOrNull { window.lastIndexOf(it) } ?: -1
+        return nonSaleAt > saleAt
     }
 
     private fun addMention(list: MutableList<PriceMention>, won: Long, source: String) {

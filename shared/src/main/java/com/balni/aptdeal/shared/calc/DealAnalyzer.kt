@@ -53,7 +53,12 @@ data class ComplexGroup(
     val umdNm: String = ""
 ) {
     val areaKey: String get() = AreaCalc.areaKey(excluUseAr)
-    val key: String get() = "$aptName|$areaKey"
+
+    /**
+     * 단지+타입+**위치** 키 — 같은 이름이라도 동이 다르면 다른 단지다. (v1.7)
+     * (`두산` 은 미추홀구 주안동에도, 서해구 청라동에도 있다.)
+     */
+    val key: String get() = "$location|$aptName|$areaKey"
     val areaInfo: com.balni.aptdeal.shared.model.AreaInfo get() = AreaCalc.info(excluUseAr)
 
     /** 화면·HUD 에 쓰는 한 줄 위치 — 예: `인천 서해구 청라동` (v1.5) */
@@ -141,7 +146,12 @@ data class DealCandidate(
     val dropMonths: Int = 0
 ) {
     val areaInfo get() = AreaCalc.info(excluUseAr)
-    val id: String get() = DealAnalyzer.candidateId(aptName, excluUseAr, askingWon, mode)
+
+    /**
+     * 알림 중복 판정 id — **위치까지 포함**한다. (v1.7)
+     * 위치가 빠지면 다른 동네 동명이인 단지의 같은 가격 후보가 같은 id 가 되어 한 건이 사라진다.
+     */
+    val id: String get() = DealAnalyzer.candidateId(aptName, excluUseAr, askingWon, mode, location)
 }
 
 object DealAnalyzer {
@@ -202,22 +212,35 @@ object DealAnalyzer {
         }
     }
 
-    /** 이 거래 묶음에서 직거래·이상치로 빠진 건수를 센다. [group] 과 같은 규칙을 쓴다. */
+    /** 이 거래 묶음에서 직거래·이상치로 빠진 건수를 센다. [group] 과 같은 규칙·같은 키를 쓴다. */
     fun filterStats(records: List<TradeRecord>): FilterStats {
         val cleaned = records.filter { it.excluUseAr > 0.0 && it.dealAmountWon > 0L }
         val direct = cleaned.count { !it.canceled && it.isDirectDeal }
         val outliers = cleaned
             .filter { !it.canceled && !it.isDirectDeal }
-            .groupBy { "${it.aptName}|${AreaCalc.areaKey(it.excluUseAr)}" }
+            .groupBy { groupKey(it) }
             .values
             .sumOf { list -> list.size - withoutAbnormalOutliers(list).size }
         return FilterStats(direct, outliers)
     }
 
-    /** 단지명 + 전용면적(0.1㎡)으로 묶는다. 단지명이 같아도 면적이 다르면 다른 타입. */
+    /**
+     * 묶음 키 — **시·구(regionName)·법정동(umdNm)·단지명·전용면적(0.1㎡)**. (v1.7)
+     *
+     * 예전에는 `단지명|면적`만 써서 `인천 미추홀구 주안동 두산`(3억대)과
+     * `인천 서해구 청라동 두산`(10억대)이 한 묶음으로 합쳐져, 3억짜리 호가가 10억대 단지의
+     * 기준가와 비교되거나 그 반대가 됐다. 위치가 다르면 무조건 다른 묶음이다.
+     */
+    fun groupKey(r: TradeRecord): String =
+        "${r.regionName.trim()}|${r.umdNm.trim()}|${r.aptName.trim()}|${AreaCalc.areaKey(r.excluUseAr)}"
+
+    /**
+     * 위치 + 단지명 + 전용면적(0.1㎡)으로 묶는다.
+     * 같은 동네·같은 단지명이라도 면적이 다르면 다른 타입, 같은 이름이라도 동이 다르면 다른 단지.
+     */
     fun group(records: List<TradeRecord>): List<ComplexGroup> =
         usable(records)
-            .groupBy { "${it.aptName}|${AreaCalc.areaKey(it.excluUseAr)}" }
+            .groupBy { groupKey(it) }
             .map { (_, list) ->
                 val clean = withoutAbnormalOutliers(list)
                 val head = clean.maxByOrNull { it.excluUseAr }!!
@@ -229,7 +252,7 @@ object DealAnalyzer {
                     umdNm = clean.firstOrNull { it.umdNm.isNotBlank() }?.umdNm.orEmpty()
                 )
             }
-            .sortedWith(compareBy({ it.aptName }, { it.excluUseAr }))
+            .sortedWith(compareBy({ it.location }, { it.aptName }, { it.excluUseAr }))
 
     /** 면적 필터 + 단지명 부분일치 필터 */
     fun select(
@@ -313,8 +336,14 @@ object DealAnalyzer {
      * 단지명+타입+매물가를 묶는 안정적인 id — 같은 후보를 두 번 알리지 않기 위해 쓴다.
      * (문자열 hashCode 는 JVM 마다 같으므로 기기 간에도 동일하다.)
      */
-    fun candidateId(aptName: String, excluUseAr: Double, askingWon: Long, mode: DealMode = DealMode.QUOTE): String {
-        val key = "$aptName|${AreaCalc.areaKey(excluUseAr)}|$askingWon|${mode.code}"
+    fun candidateId(
+        aptName: String,
+        excluUseAr: Double,
+        askingWon: Long,
+        mode: DealMode = DealMode.QUOTE,
+        location: String = ""
+    ): String {
+        val key = "$location|$aptName|${AreaCalc.areaKey(excluUseAr)}|$askingWon|${mode.code}"
         var hash = 1125899906842597L
         for (c in key) hash = 31 * hash + c.code
         return java.lang.Long.toHexString(hash)

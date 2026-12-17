@@ -126,8 +126,9 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억")),
-                "송도더샵 실거주 후기" to emptyList()
+                // v1.7 — 급매·후기 검색어에 법정동이 붙는다 ("송도동 송도더샵 급매")
+                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억")),
+                "송도동 송도더샵 실거주 후기" to emptyList()
             )
         )
         val alert = DealScanner(trades, blogs, today).scan(listOf(yeonsu), 6, AreaBand.ALL, 5.0).alerts.first()
@@ -151,9 +152,9 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
-                "수지래미안 급매" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
+                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
+                "역삼동 역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
+                "상현동 수지래미안 급매" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
             )
         )
         val alerts = DealScanner(trades, blogs, today)

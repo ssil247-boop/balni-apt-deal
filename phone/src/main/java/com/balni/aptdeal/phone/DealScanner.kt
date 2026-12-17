@@ -128,12 +128,19 @@ class DealScanner(
         if (quoteMode) {
             for (group in groups.take(maxGroups)) {
                 apiCalls++
-                val snippets = blogs.blog("${group.aptName} 급매", 10)
+                // v1.7 — 같은 이름 다른 동네 단지의 글이 섞이지 않게 **동 이름**까지 붙여 검색한다
+                val snippets = blogs.blog(quoteQuery(group), 10)
                 val pyeong = group.areaInfo.pyeong.roundToInt()
                 // 이 평형을 말한 글의 호가만 쓴다 — 다른 평형 급매 글은 후보에서 뺀다
                 val prices = NaverBlogParser.pricesForArea(snippets, group.excluUseAr, pyeong) ?: emptyList()
-                val asked = prices.minOrNull() ?: continue
+                val benchmark = DealAnalyzer.benchmark(group.records) ?: continue
+                if (benchmark.priceWon <= 0L) continue
+                // v1.7 — 기준가 대비 40% 넘게 낮은 호가는 다른 단지·전세·오타로 보고 버린다.
+                //        (10억 단지에 3억 매물 → 호가에서 제외, 정상 5~25% 급매만 남긴다)
+                val sanePrices = prices.filter { isPlausibleAsking(it, benchmark.priceWon) }
+                val asked = sanePrices.minOrNull() ?: continue
                 val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
+                if (candidate.bargain.diffPct >= DealAnalyzer.MAX_ABNORMAL_DROP_PCT) continue
                 if (!candidate.bargain.isBargain) continue
 
                 var review = ""
@@ -141,7 +148,7 @@ class DealScanner(
                 var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName, "급매", group.location)
                 if (fetchReviews) {
                     apiCalls++
-                    val reviewSnippets = blogs.blog("${group.aptName} 실거주 후기", 5)
+                    val reviewSnippets = blogs.blog(reviewQuery(group), 5)
                     review = NaverBlogParser.pickReviewLine(reviewSnippets, group.aptName)
                     reviewDetail = NaverBlogParser.reviewDetail(reviewSnippets, group.aptName)
                     if (reviewSnippets.firstOrNull()?.link?.isNotEmpty() == true) {
@@ -162,14 +169,14 @@ class DealScanner(
             recentMonths = dropRecentMonths,
             maxResults = maxCandidates
         )
-        val takenKeys = quoteCandidates.map { "${it.aptName}|${it.areaInfo.typeLabel}" }.toSet()
+        val takenKeys = quoteCandidates.map { candidateKey(it) }.toSet()
         val dropCandidates = dropFindings
-            .filter { "${it.group.aptName}|${it.group.areaInfo.typeLabel}" !in takenKeys }
+            .filter { candidateKey(it.toCandidate()) !in takenKeys }
             .map { it.toCandidate().copy(blogLink = DealLinks.naverBlog(it.group.aptName, "급매", it.group.location)) }
             .take(maxCandidates)
 
         val merged = (quoteCandidates.sortedByDescending { it.bargain.diffPct } + dropCandidates)
-            .distinctBy { "${it.aptName}|${it.areaInfo.typeLabel}" }
+            .distinctBy { candidateKey(it) }
             .take(maxCandidates)
             .map { withLocation(it, regions) }
         val alerts = merged.map { DealAlert.fromCandidate(it) }
@@ -188,6 +195,28 @@ class DealScanner(
             filterNote = filterNote
         )
     }
+
+    /**
+     * v1.7 — 후보 중복 판정 키에 **위치**를 넣는다.
+     * 같은 이름·같은 평형이라도 동이 다르면 다른 단지라서, 하나가 다른 하나를 지우면 안 된다.
+     */
+    private fun candidateKey(c: DealCandidate): String =
+        "${c.location}|${c.aptName}|${c.areaInfo.typeLabel}"
+
+    /** 이 호가가 기준가 대비 이상하게 낮지 않은가 — 40% 이상 낙폭은 전세·오타·다른 단지로 본다. (v1.7) */
+    private fun isPlausibleAsking(askingWon: Long, benchmarkWon: Long): Boolean {
+        if (benchmarkWon <= 0L || askingWon <= 0L) return false
+        val dropPct = (benchmarkWon - askingWon).toDouble() / benchmarkWon.toDouble() * 100.0
+        return dropPct < DealAnalyzer.MAX_ABNORMAL_DROP_PCT
+    }
+
+    /** 급매 글 검색어 — `법정동 단지명 급매` (동을 모르면 단지명만). (v1.7) */
+    private fun quoteQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
+        listOf(group.umdNm.trim(), group.aptName.trim(), "급매").filter { it.isNotEmpty() }.joinToString(" ")
+
+    /** 실거주 후기 검색어 — `법정동 단지명 실거주 후기`. (v1.7) */
+    private fun reviewQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
+        listOf(group.umdNm.trim(), group.aptName.trim(), "실거주 후기").filter { it.isNotEmpty() }.joinToString(" ")
 
     /**
      * v1.5 — 실거래 응답에는 시·구가 없고 법정동(`umdNm`)만 있다.
