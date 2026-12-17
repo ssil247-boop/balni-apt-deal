@@ -429,22 +429,17 @@ class DealMonitorService : Service() {
 
         val thread = Thread {
             try {
-                val blogSource = if (prefs.naverId.isNotBlank() && prefs.naverSecret.isNotBlank()) {
-                    ApiBlogSource(prefs.naverId, prefs.naverSecret)
-                } else {
-                    object : BlogSource {
-                        override fun blog(query: String, display: Int) = emptyList<com.balni.aptdeal.shared.parse.BlogSnippet>()
-                        override fun image(query: String) = ""
-                    }
-                }
-                val scanner = DealScanner(ApiTradeSource(key), blogSource)
+                val tradeSource = ScanSources.trades(prefs)
+                val scanner = DealScanner(tradeSource, ScanSources.blog(prefs))
                 val result = scanner.scan(
                     regions = regions,
                     periodMonths = prefs.periodMonths,
                     band = prefs.areaBand,
                     thresholdPct = prefs.thresholdPct
                 )
-                lastMessage = result.message
+                // 상세 자료 0건·fallback 같은 안내는 결과 문장 뒤에 붙인다 (화면 상태줄·안경 상단)
+                val note = tradeSource.lastNote?.takeIf { it.isNotBlank() }
+                lastMessage = if (note != null) "${result.message} · $note" else result.message
                 // 이미 알림을 보낸 매물은 다시 보내지 않는다(폰 카드에는 남는다)
                 val fresh = if (result.ok) result.alerts.filter { !prefs.wasAlerted(it.id) } else emptyList()
                 if (result.ok) {

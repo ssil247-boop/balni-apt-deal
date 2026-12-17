@@ -11,8 +11,8 @@ android {
         applicationId = "com.balni.aptdeal.phone"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildFeatures {
@@ -34,6 +34,11 @@ android {
 
     buildTypes {
         debug {
+            isMinifyEnabled = false
+        }
+        release {
+            // 개인 테스트 빌드 — 기존에 설치된 앱과 같은 debug 키로 서명해야 업데이트가 된다.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }

@@ -5,6 +5,7 @@ import com.balni.aptdeal.shared.hud.HudShade
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.ScanStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,6 +71,78 @@ class HudLayoutTest {
         }
         // 상단 상태줄은 반드시 y=60
         assertTrue("$label 상태줄 위치", frame.texts.any { it.baseline == HudLayoutEngine.STATUS_BASELINE })
+    }
+
+    // ── v1.3: 실거래 급락 모드 · 겹침 없음 ──────────────────────
+
+    @Test
+    fun `실거래 급락 모드는 제목과 기준 문구가 다르다`() {
+        val quote = HudLayoutEngine.build(DealAlert.sample(), width = 480, height = 480)
+        val drop = HudLayoutEngine.build(DealAlert.sampleDrop(), width = 480, height = 480)
+        assertTrue(quote.lines().any { it.contains("[급매 알림]") })
+        assertTrue(drop.lines().any { it.contains("[실거래 급락]") })
+        assertTrue(drop.lines().any { it.contains("최근 3개월 최저 실거래") })
+        assertTrue(drop.lines().any { it.contains("직전 평균") })
+        // 호가·후기 키가 없으므로 최근 실거래를 대신 보여 준다
+        assertTrue(drop.lines().any { it.contains("최근 실거래") })
+        assertTrue(drop.lines().any { it.contains("2026.12.02") })
+    }
+
+    @Test
+    fun `480x640 에서 글자 사각형이 서로 겹치지 않는다`() {
+        val alerts = listOf(DealAlert.sample(), DealAlert.sampleDrop(), longNameAlert)
+        for (alert in alerts) {
+            for (detail in listOf(false, true)) {
+                for (voice in listOf(false, true)) {
+                    val frame = HudLayoutEngine.build(
+                        alert = alert,
+                        status = ScanStatus(scanLabel = "15분", count = 3, message = "청라자이 급매 1건"),
+                        index = 1,
+                        total = 3,
+                        detail = detail,
+                        voiceEnabled = voice,
+                        width = 480,
+                        height = 640
+                    )
+                    assertNoOverlap(frame, "${alert.aptName} detail=$detail voice=$voice")
+                }
+            }
+        }
+        // 알림 대기 화면도 겹치지 않는다
+        val idle = HudLayoutEngine.build(
+            alert = null,
+            status = ScanStatus(scanLabel = "수동", count = 0, message = "조건에 맞는 급락 단지가 없습니다"),
+            width = 480,
+            height = 640
+        )
+        assertNoOverlap(idle, "대기 화면")
+    }
+
+    private fun assertNoOverlap(frame: com.balni.aptdeal.shared.hud.HudFrame, label: String) {
+        val texts = frame.texts
+        val rects = texts.map {
+            listOf(it.x, it.top, it.x + it.estimatedWidth, it.bottom)
+        }
+        for (i in rects.indices) {
+            for (j in i + 1 until rects.size) {
+                val a = rects[i]
+                val b = rects[j]
+                val overlapX = a[0] < b[2] - 0.5f && b[0] < a[2] - 0.5f
+                val overlapY = a[1] < b[3] - 0.5f && b[1] < a[3] - 0.5f
+                assertFalse(
+                    "$label 글자 겹침: '${texts[i].text}' ↔ '${texts[j].text}'",
+                    overlapX && overlapY
+                )
+            }
+        }
+        // 가격 박스 안의 글자는 박스 안에 있어야 한다
+        for (box in frame.boxes) {
+            val inside = texts.filter { t ->
+                t.x >= box.x - 0.5f && t.top >= box.y - 0.5f &&
+                    t.x <= box.x + box.w + 0.5f && t.bottom <= box.y + box.h + 0.5f
+            }
+            assertTrue("$label 가격 박스에 글자가 있어야 한다", inside.isNotEmpty())
+        }
     }
 
     @Test

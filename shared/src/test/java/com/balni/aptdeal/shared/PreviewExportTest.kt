@@ -42,7 +42,19 @@ class PreviewExportTest {
         write("hud_480_summary.json", HudLayoutManagerJson.build(alert, detail = false, width = 480, height = 480))
         write("hud_480_detail.json", HudLayoutManagerJson.build(alert, detail = true, width = 480, height = 480))
         write("hud_640_summary.json", HudLayoutManagerJson.build(alert, detail = false, width = 640, height = 640))
+        // v1.3 — 호가·검색 키 없이 실거래만으로 찾은 '급락' 화면 (480x640)
+        write("hud_480_drop.json", HudLayoutManagerJson.build(dropAlert, detail = false, width = 480, height = 640))
     }
+
+    private val dropAlert = DealAlert.sampleDrop().copy(
+        aptName = "청라자이",
+        recentTrades = listOf(
+            "2026.12.02" to 600_000_000L,
+            "2026.11.11" to 615_000_000L,
+            "2026.09.28" to 632_000_000L,
+            "2026.08.14" to 640_000_000L
+        )
+    )
 
     private fun write(name: String, json: String) {
         File(outDir, name).writeText(json, Charsets.UTF_8)

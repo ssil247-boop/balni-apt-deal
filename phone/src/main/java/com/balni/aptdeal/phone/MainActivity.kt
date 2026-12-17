@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var inputDataKey: EditText
     private lateinit var inputNaverId: EditText
     private lateinit var inputNaverSecret: EditText
+    private lateinit var inputKakaoKey: EditText
     private lateinit var keyStatus: TextView
     private lateinit var inputComplex: EditText
     private lateinit var inputArea: EditText
@@ -120,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         inputDataKey = findViewById(R.id.inputDataKey)
         inputNaverId = findViewById(R.id.inputNaverId)
         inputNaverSecret = findViewById(R.id.inputNaverSecret)
+        inputKakaoKey = findViewById(R.id.inputKakaoKey)
         keyStatus = findViewById(R.id.keyStatus)
         inputComplex = findViewById(R.id.inputComplex)
         inputArea = findViewById(R.id.inputArea)
@@ -170,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         inputDataKey.setText(prefs.dataKey)
         inputNaverId.setText(prefs.naverId)
         inputNaverSecret.setText(prefs.naverSecret)
+        inputKakaoKey.setText(prefs.kakaoKey)
         switchVoice.isChecked = prefs.voiceControlEnabled
         switchAutoPush.isChecked = prefs.autoPushGlasses
         syncSidoChecks()
@@ -445,7 +448,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showRegionDialog() {
         val all = RegionCatalog.all
-        val labels = all.map { it.fullName }.toTypedArray()
+        val labels = all.map { it.displayName }.toTypedArray()
         val checked = all.map { prefs.regionCodes.contains(it.lawdCd) }.toBooleanArray()
         AlertDialog.Builder(this)
             .setTitle("지역 선택 (중복 가능)")
@@ -474,16 +477,21 @@ class MainActivity : AppCompatActivity() {
         prefs.dataKey = inputDataKey.text.toString()
         prefs.naverId = inputNaverId.text.toString()
         prefs.naverSecret = inputNaverSecret.text.toString()
+        prefs.kakaoKey = inputKakaoKey.text.toString()
         updateKeyStatus()
         Toast.makeText(this, "키를 이 휴대폰에 저장했습니다", Toast.LENGTH_SHORT).show()
     }
 
     private fun updateKeyStatus() {
-        val data = if (prefs.dataKey.isBlank()) "data.go.kr 키 없음" else "data.go.kr 키 저장됨"
-        val naver = if (prefs.naverId.isBlank() || prefs.naverSecret.isBlank()) "네이버 키 없음(후기·호가 분석 제한)"
-        else "네이버 키 저장됨"
-        keyStatus.text = "$data · $naver"
+        val data = if (prefs.dataKey.isBlank()) "실거래가 키 없음" else "실거래가 키 저장됨"
+        val naver = if (prefs.naverId.isBlank() || prefs.naverSecret.isBlank()) "네이버 없음" else "네이버 저장됨"
+        val kakao = if (prefs.kakaoKey.isBlank()) "카카오 없음" else "카카오 저장됨"
+        val mode = if (prefs.hasQuoteKey) "호가+실거래 급락" else "실거래 급락만 (키 없이 동작)"
+        keyStatus.text = "$data · $naver · $kakao → $mode"
     }
+
+    /** 저장된 키로 검색 소스를 고른다 — 네이버 → 카카오 → (없으면) 실거래 급락 모드 */
+    private fun buildBlogSource(): BlogSource = ScanSources.blog(prefs)
 
     // ── 매물 직접 비교 ─────────────────────────────────────────────────
 
@@ -512,12 +520,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "실거래가를 조회합니다…", Toast.LENGTH_SHORT).show()
         val scanner = DealScanner(
             trades = ApiTradeSource(prefs.dataKey),
-            blogs = if (prefs.naverId.isNotBlank() && prefs.naverSecret.isNotBlank())
-                ApiBlogSource(prefs.naverId, prefs.naverSecret)
-            else object : BlogSource {
-                override fun blog(query: String, display: Int) = emptyList<com.balni.aptdeal.shared.parse.BlogSnippet>()
-                override fun image(query: String) = ""
-            }
+            blogs = buildBlogSource()
         )
         Thread {
             val result = scanner.compareManual(
@@ -589,12 +592,14 @@ class MainActivity : AppCompatActivity() {
         for (alert in alerts.take(10)) {
             val card = LayoutInflater.from(this).inflate(R.layout.item_deal_card, candidateContainer, false)
             card.findViewById<TextView>(R.id.cardAptName).text = alert.aptName
-            card.findViewById<TextView>(R.id.cardBadge).text =
-                if (alert.isLower) "${alert.pctText()}% 낮음" else "${alert.pctText()}% 높음"
+            card.findViewById<TextView>(R.id.cardBadge).text = alert.badgeText()
             card.findViewById<TextView>(R.id.cardArea).text = alert.areaLine() + " · " + alert.typeLabel
-            card.findViewById<TextView>(R.id.cardPrice).text = "매물 ${WonFormat.format(alert.askingWon)}"
+            card.findViewById<TextView>(R.id.cardPrice).text = "${alert.priceLabel()} ${WonFormat.format(alert.askingWon)}"
             card.findViewById<TextView>(R.id.cardCompare).text = alert.comparisonLine()
-            val review = alert.review.ifBlank { "실거주 후기 없음 (네이버 키를 넣으면 자동 요약)" }
+            val review = alert.review.ifBlank {
+                if (alert.isDrop) "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)"
+                else "실거주 후기 없음 (네이버·카카오 키를 넣으면 자동 요약)"
+            }
             card.findViewById<TextView>(R.id.cardReview).text = review
             val trades = alert.recentTrades.take(3).joinToString(" · ") { "${it.first} ${WonFormat.format(it.second)}" }
             card.findViewById<TextView>(R.id.cardTrades).text =

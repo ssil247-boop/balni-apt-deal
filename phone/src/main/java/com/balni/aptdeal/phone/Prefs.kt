@@ -57,6 +57,15 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_NAVER_SECRET, "") ?: ""
         set(value) = sp.edit().putString(KEY_NAVER_SECRET, value.trim()).apply()
 
+    /** v1.3 — 카카오 REST API 키 (선택). 네이버 키가 없어도 호가 글을 읽는다. */
+    var kakaoKey: String
+        get() = sp.getString(KEY_KAKAO_KEY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_KAKAO_KEY, value.trim()).apply()
+
+    /** 호가 검색 키가 하나라도 있는가 (없으면 실거래 급락 모드로 동작) */
+    val hasQuoteKey: Boolean
+        get() = (naverId.isNotBlank() && naverSecret.isNotBlank()) || kakaoKey.isNotBlank()
+
     var lastScanAt: Long
         get() = sp.getLong(KEY_LAST_SCAN, 0L)
         set(value) = sp.edit().putLong(KEY_LAST_SCAN, value).apply()
@@ -149,6 +158,7 @@ class Prefs(context: Context) {
         private const val KEY_DATA_KEY = "data_go_kr_service_key"
         private const val KEY_NAVER_ID = "naver_client_id"
         private const val KEY_NAVER_SECRET = "naver_client_secret"
+        private const val KEY_KAKAO_KEY = "kakao_rest_api_key"
         private const val KEY_LAST_SCAN = "last_scan_at"
         private const val KEY_LAST_STATUS = "last_status"
         private const val KEY_ALERTED = "alerted_ids"

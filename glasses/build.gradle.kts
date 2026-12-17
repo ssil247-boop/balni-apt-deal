@@ -11,8 +11,8 @@ android {
         applicationId = "com.balni.aptdeal.glasses"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildFeatures {
@@ -30,6 +30,14 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    buildTypes {
+        release {
+            // 개인 테스트 빌드 — 폰과 같은 debug 키로 서명한다.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
     }
 }
 

@@ -241,7 +241,8 @@ object HudLayoutEngine {
 
         // ── 제목 ────────────────────────────────────────────────────
         val counter = if (total > 1) "  ${(index % total) + 1}/$total" else ""
-        put("[급매 알림]$counter", 22f * scale, HudShade.BRIGHT, bold = true)
+        val title = if (alert.isDrop) "[실거래 급락]" else "[급매 알림]"
+        put(title + counter, 22f * scale, HudShade.BRIGHT, bold = true)
 
         // ── 단지명 (길면 2줄) ────────────────────────────────────────
         for (line in wrap(alert.aptName, contentW, 29f * scale, 2)) {
@@ -250,6 +251,11 @@ object HudLayoutEngine {
 
         // ── 평수 / 전용면적(타입) ────────────────────────────────────
         put(alert.areaLine(), 19f * scale, HudShade.NORMAL)
+
+        // ── 급락 모드에서는 아래 금액이 무엇인지 먼저 알려 준다 ────────
+        if (alert.isDrop) {
+            put(alert.priceLabel(), 15f * scale, HudShade.DIM)
+        }
 
         // ── 매물가 (테두리 박스 + 큰 글씨) ───────────────────────────
         val priceSize = 34f * scale
@@ -278,7 +284,7 @@ object HudLayoutEngine {
 
         // ── 기준 실거래가 대비 (요약·상세 공통) ──────────────────────
         val cmpSize = 17f * scale
-        val head = "기준 ${WonFormat.format(alert.baseWon)} (${alert.baseDate})"
+        val head = "${alert.baseLabel()} ${WonFormat.format(alert.baseWon)} (${alert.baseDate})"
         val diff = if (alert.diffWon >= 0) {
             "${WonFormat.format(alert.diffWon)} · ${alert.pctText()}% 낮음"
         } else {
@@ -293,12 +299,23 @@ object HudLayoutEngine {
         if (!detail) {
             rules.add(HudRule(margin, cy, width - margin, cy, HudShade.DIM))
             cy += 6f * scale
-            // ── 실거주 후기 한 줄 ─────────────────────────────────
+            // ── 실거주 후기 한 줄 (급락 모드는 호가 글이 없어 비어 있다) ──
             val reviewSize = 15f * scale
-            put("후기", reviewSize, HudShade.DIM, advance = reviewSize * 1.15f)
-            val reviewText = alert.review.ifBlank { "실거주 후기 없음" }
-            for (line in wrap(reviewText, contentW, reviewSize, 2)) {
-                put(line, reviewSize, HudShade.NORMAL, advance = reviewSize * 1.25f)
+            if (alert.review.isNotBlank() || !alert.isDrop) {
+                put("후기", reviewSize, HudShade.DIM, advance = reviewSize * 1.15f)
+                val reviewText = alert.review.ifBlank { "실거주 후기 없음" }
+                for (line in wrap(reviewText, contentW, reviewSize, 2)) {
+                    put(line, reviewSize, HudShade.NORMAL, advance = reviewSize * 1.25f)
+                }
+            } else {
+                // 호가·후기 키가 없으므로 최근 거래 요약을 대신 보여 준다
+                val trades = alert.recentTrades.take(2)
+                if (trades.isNotEmpty()) {
+                    put("최근 실거래", reviewSize, HudShade.DIM, advance = reviewSize * 1.15f)
+                    for ((date, price) in trades) {
+                        put("$date  ${WonFormat.format(price)}", reviewSize, HudShade.NORMAL, advance = reviewSize * 1.25f)
+                    }
+                }
             }
             putFooter(if (voiceEnabled) "탭: 음성 명령   길게: 상세   두번: 종료" else "탭: 다음   길게: 상세   두번: 종료")
         } else {

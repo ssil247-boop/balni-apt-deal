@@ -20,9 +20,11 @@
     <string name="label_threshold">급매 기준 (기준가 대비)</string>
     <string name="label_interval">자동 스캔 간격</string>
 
-    <string name="label_data_key">data.go.kr 서비스키 (Decoding)</string>
-    <string name="label_naver_id">네이버 Client ID</string>
-    <string name="label_naver_secret">네이버 Client Secret</string>
+    <string name="label_data_key">data.go.kr 서비스키 (Decoding) — 필수</string>
+    <string name="label_naver_id">네이버 Client ID (선택)</string>
+    <string name="label_naver_secret">네이버 Client Secret (선택)</string>
+    <string name="label_kakao_key">카카오 REST API 키 (선택)</string>
+    <string name="hint_keys_optional">네이버·카카오 키가 모두 비어 있어도 data.go.kr 키만으로 실거래 급락을 찾습니다. 키를 넣으면 매물 호가·실거주 후기까지 함께 봅니다.</string>
     <string name="btn_save_keys">키 저장</string>
 
     <string name="label_complex_name">단지명</string>
@@ -42,5 +44,5 @@
     <string name="btn_voice_command">🎤 음성 명령</string>
     <string name="hint_voice">켜면 안경 한 번 탭이 음성 명령이 됩니다 · 말로: 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트</string>
 
-    <string name="notice_legal">이 앱은 국토교통부 실거래가 공개시스템 Open API와 네이버 검색 Open API만 사용합니다. 네이버 부동산·호갱노노를 긁지 않고, 단지명 검색 링크로 바로가기만 제공합니다.</string>
+    <string name="notice_legal">이 앱은 국토교통부 실거래가 공개시스템 Open API, 네이버 검색 Open API, 카카오/다음 검색 API만 사용합니다. 네이버 부동산·호갱노노를 긁지 않고, 단지명 검색 링크로 바로가기만 제공합니다.</string>
 </resources>

@@ -32,10 +32,10 @@ jobs:
 
       - name: Build APKs
         run: |
-          ./gradlew --no-daemon :phone:assembleDebug :glasses:assembleDebug
+          ./gradlew --no-daemon :phone:assembleRelease :glasses:assembleRelease
           mkdir -p out
-          cp phone/build/outputs/apk/debug/phone-debug.apk out/balni-apt-deal-phone-debug.apk
-          cp glasses/build/outputs/apk/debug/glasses-debug.apk out/balni-apt-deal-glasses-debug.apk
+          cp phone/build/outputs/apk/release/phone-release.apk out/balni-apt-deal-phone-debug.apk
+          cp glasses/build/outputs/apk/release/glasses-release.apk out/balni-apt-deal-glasses-debug.apk
           sha256sum out/*.apk > out/sha256.txt
 
       - name: Upload artifacts

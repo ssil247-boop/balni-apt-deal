@@ -1,6 +1,7 @@
 package com.balni.aptdeal.shared.protocol
 
 import com.balni.aptdeal.shared.calc.DealCandidate
+import com.balni.aptdeal.shared.calc.DealMode
 import com.balni.aptdeal.shared.calc.TradeRecord
 import com.balni.aptdeal.shared.calc.WonFormat
 import com.balni.aptdeal.shared.model.AreaCalc
@@ -43,6 +44,9 @@ object Protocol {
     const val SCAN_LABEL = "scan"
     const val COUNT = "n"
     const val MESSAGE = "msg"
+    /** v1.3 — 이 후보를 어떻게 찾았는지 (quote / drop) */
+    const val MODE = "mode"
+    const val DROP_MONTHS = "dropMonths"
 
     // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
     /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
@@ -154,9 +158,15 @@ data class DealAlert(
     val thresholdPct: Double = 5.0,
     val timeMs: Long = System.currentTimeMillis(),
     /** 최근 실거래 [{d:"2026.11.20", p:1230000000}] */
-    val recentTrades: List<Pair<String, Long>> = emptyList()
+    val recentTrades: List<Pair<String, Long>> = emptyList(),
+    /** v1.3 — 호가 비교(quote) / 실거래 급락(drop) */
+    val mode: DealMode = DealMode.QUOTE,
+    /** 실거래 급락 모드에서 '최근'으로 본 개월 수 */
+    val dropMonths: Int = 0
 ) {
     val isLower: Boolean get() = diffWon > 0L
+
+    val isDrop: Boolean get() = mode == DealMode.TRADE_DROP
 
     /** 안경 HUD 2번째 줄 — "24평형 · 59.92㎡" */
     fun areaLine(): String = if (excluUseAr > 0) "${pyeong}평형 · ${AreaCalc.formatM2(excluUseAr)}㎡" else typeLabel
@@ -164,13 +174,24 @@ data class DealAlert(
     /** "8억 5,000만원" */
     fun priceText(): String = WonFormat.format(askingWon)
 
-    /** "2026.11.20 실거래 9억 대비 5,000만원(5.6%) 낮음" */
+    /** 기준가를 부르는 이름 — 호가 모드는 "기준", 급락 모드는 "직전 평균" */
+    fun baseLabel(): String = if (isDrop) "직전 평균" else "기준"
+
+    /** 급락 모드에서 값이 무었인지 — "최근 3개월 최저 실거래" (호가 모드는 빈 문자열) */
+    fun priceLabel(): String = if (isDrop) "최근 ${if (dropMonths > 0) dropMonths else 3}개월 최저 실거래" else "매물"
+
+    /** 카드 배지 — "5.2% 낮음" / "실거래 급락 5.2%" */
+    fun badgeText(): String =
+        if (isDrop) "실거래 급락 ${pctText()}%" else if (isLower) "${pctText()}% 낮음" else "${pctText()}% 높음"
+
+    /** "2026.11.18 실거래 9억 대비 5,000만원(5.6%) 낮음" (급락 모드는 "직전 평균") */
     fun comparisonLine(): String {
         if (baseWon <= 0L) return "기준 실거래가 없음"
         val word = if (isLower) "낮음" else if (diffWon == 0L) "같음" else "높음"
         val amount = WonFormat.format(if (diffWon >= 0) diffWon else -diffWon)
         val pct = if (diffWon == 0L) "" else "(${pctText()}%) "
-        return "$baseDate 실거래 ${WonFormat.format(baseWon)} 대비 $amount$pct$word"
+        val label = if (isDrop) "직전 평균" else "실거래"
+        return "$baseDate $label ${WonFormat.format(baseWon)} 대비 $amount$pct$word"
     }
 
     fun pctText(): String {
@@ -202,7 +223,9 @@ data class DealAlert(
                 timeMs = nowMs,
                 recentTrades = c.recentTrades.map {
                     it.dealDate.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) to it.dealAmountWon
-                }
+                },
+                mode = c.mode,
+                dropMonths = c.dropMonths
             )
         }
 
@@ -229,6 +252,35 @@ data class DealAlert(
                     "2026.10.02" to 842_000_000,
                     "2026.08.21" to 838_000_000
                 )
+            )
+        }
+
+        /** v1.3 — 실거래 급락 모드 가상 알림 (호가 키 없는 환경의 예상화면·테스트용) */
+        fun sampleDrop(): DealAlert {
+            val now = System.currentTimeMillis()
+            return DealAlert(
+                id = "sample-drop-1",
+                aptName = "청라자이",
+                excluUseAr = 145.32,
+                pyeong = 59,
+                typeLabel = "59평형(40평대 이상)",
+                askingWon = 600_000_000,
+                baseWon = 632_000_000,
+                baseDate = "2026.09.28",
+                diffWon = 32_000_000,
+                diffPct = 5.06,
+                review = "",
+                sampleCount = 4,
+                thresholdPct = 5.0,
+                timeMs = now,
+                recentTrades = listOf(
+                    "2026.12.02" to 600_000_000,
+                    "2026.11.11" to 615_000_000,
+                    "2026.09.28" to 632_000_000,
+                    "2026.08.14" to 640_000_000
+                ),
+                mode = DealMode.TRADE_DROP,
+                dropMonths = 3
             )
         }
     }
@@ -264,6 +316,8 @@ object DealCodec {
         sb.append(q(Protocol.SAMPLE_COUNT)).append(':').append(alert.sampleCount).append(',')
         sb.append(q(Protocol.THRESHOLD)).append(':').append(num(alert.thresholdPct)).append(',')
         sb.append(q(Protocol.TIME)).append(':').append(alert.timeMs).append(',')
+        sb.append(q(Protocol.MODE)).append(':').append(q(alert.mode.code)).append(',')
+        sb.append(q(Protocol.DROP_MONTHS)).append(':').append(alert.dropMonths).append(',')
         sb.append(q(Protocol.TRADES)).append(":[")
         alert.recentTrades.forEachIndexed { index, (date, price) ->
             if (index > 0) sb.append(',')
@@ -430,7 +484,9 @@ object DealCodec {
             sampleCount = map.num(Protocol.SAMPLE_COUNT).toInt(),
             thresholdPct = map.num(Protocol.THRESHOLD),
             timeMs = map.num(Protocol.TIME).toLong(),
-            recentTrades = trades
+            recentTrades = trades,
+            mode = DealMode.fromCode(map.str(Protocol.MODE)),
+            dropMonths = map.num(Protocol.DROP_MONTHS).toInt()
         )
     }
 

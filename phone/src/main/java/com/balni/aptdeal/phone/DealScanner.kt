@@ -2,12 +2,15 @@ package com.balni.aptdeal.phone
 
 import com.balni.aptdeal.shared.calc.DealAnalyzer
 import com.balni.aptdeal.shared.calc.DealCandidate
+import com.balni.aptdeal.shared.calc.DealDropDetector
+import com.balni.aptdeal.shared.calc.DealMode
 import com.balni.aptdeal.shared.calc.TradeRecord
 import com.balni.aptdeal.shared.calc.TradeWindow
 import com.balni.aptdeal.shared.link.DealLinks
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.Region
 import com.balni.aptdeal.shared.parse.BlogSnippet
+import com.balni.aptdeal.shared.parse.KakaoSearchParser
 import com.balni.aptdeal.shared.parse.NaverBlogParser
 import com.balni.aptdeal.shared.protocol.DealAlert
 import java.time.LocalDate
@@ -21,6 +24,19 @@ interface TradeSource {
 interface BlogSource {
     fun blog(query: String, display: Int = 10): List<BlogSnippet>
     fun image(query: String): String
+
+    /**
+     * 검색 키가 있어 호가를 읽을 수 있는가.
+     * false 면(네이버·카카오 키가 모두 없음) 호가 검색을 건너뛰고 실거래 급락 탐지로만 동작한다.
+     */
+    val available: Boolean get() = true
+}
+
+/** 키가 없을 때 쓰는 빈 소스 — 네트워크를 부르지 않는다. */
+object EmptyBlogSource : BlogSource {
+    override fun blog(query: String, display: Int): List<BlogSnippet> = emptyList()
+    override fun image(query: String): String = ""
+    override val available: Boolean get() = false
 }
 
 data class ScanResult(
@@ -30,24 +46,42 @@ data class ScanResult(
     val ok: Boolean,
     val scannedRegions: Int,
     val scannedGroups: Int,
-    val apiCalls: Int
+    val apiCalls: Int,
+    /** 호가 비교로 찾은 후보 수 (키가 있어야 1 이상) */
+    val quoteCount: Int = 0,
+    /** 실거래 급락으로 찾은 후보 수 (키 없이도 1 이상) */
+    val dropCount: Int = 0,
+    /** 호가 검색 키를 썼는가 */
+    val quoteMode: Boolean = false
 )
 
 /**
  * 급매 스캔 파이프라인.
+ *
+ * **호가 모드** (네이버 또는 카카오 검색 키가 있을 때)
  *  1) 고른 지역·기간의 실거래가를 모아 단지+타입으로 묶는다
- *  2) 평형 필터를 적용하고, 최근 거래가 있는 단지부터 본다(네이버 호출 수를 제한)
- *  3) "단지명 급매" 블로그 글에서 그 평형의 호가를 뽑아 기준 실거래가와 비교한다
+ *  2) 평형 필터를 적용하고, 최근 거래가 있는 단지부터 본다(검색 호출 수를 제한)
+ *  3) "단지명 급매" 글에서 그 평형의 호가를 뽑아 기준 실거래가와 비교한다
  *  4) 기준(임계값)보다 낮으면 후보로 만들고, "실거주 후기" 글에서 한 줄 요약을 붙인다
  *
- * 비공식 크롤링을 하지 않는다 — 블로그/이미지는 네이버 **공식 검색 API** 결과만 쓴다.
+ * **실거래 급락 모드** (검색 키가 하나도 없을 때 — data.go.kr 실거래가 키만으로 동작)
+ *  1) 같은 실거래가 묶음에서 최근 3개월 거래와 그 이전 기간 거래를 나눈다
+ *  2) 직전 기간 **평균**보다 기준 비율 이상 낮은 단지·평형을 찾는다 ([DealDropDetector])
+ *  3) 네이버부동산·호갱노노는 **단지명 검색 링크**만 붙인다(사이트를 긁지 않는다)
+ *
+ * 두 모드가 함께 켜져 있으면(키가 있을 때) 호가 후보를 먼저, 같은 단지·타입의 급락 후보는
+ * 중복을 빼고 뒤에 붙인다.
+ *
+ * 비공식 크롤링을 하지 않는다 — 블로그/이미지는 네이버·카카오 **공식 검색 API** 결과만 쓴다.
  */
 class DealScanner(
     private val trades: TradeSource,
     private val blogs: BlogSource,
     private val today: LocalDate = LocalDate.now(),
     private val maxGroups: Int = 10,
-    private val maxCandidates: Int = 5
+    private val maxCandidates: Int = 5,
+    /** 실거래 급락 모드에서 '최근'으로 볼 개월 수 */
+    private val dropRecentMonths: Int = DealDropDetector.DEFAULT_RECENT_MONTHS
 ) {
 
     fun scan(
@@ -84,44 +118,92 @@ class DealScanner(
         val inWindow = DealAnalyzer.withinWindow(records, window)
         val groups = DealAnalyzer.select(DealAnalyzer.group(inWindow), band)
             .sortedByDescending { g -> g.sortedDesc.firstOrNull()?.dealDate ?: LocalDate.MIN }
-            .take(maxGroups)
 
-        val candidates = ArrayList<DealCandidate>()
-        for (group in groups) {
-            apiCalls++
-            val snippets = blogs.blog("${group.aptName} 급매", 10)
-            val pyeong = group.areaInfo.pyeong.roundToInt()
-            // 이 평형을 말한 글의 호가만 쓴다 — 다른 평형 급매 글은 후보에서 뺀다
-            val prices = NaverBlogParser.pricesForArea(snippets, group.excluUseAr, pyeong) ?: emptyList()
-            val asked = prices.minOrNull() ?: continue
-            val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
-            if (!candidate.bargain.isBargain) continue
-
-            var review = ""
-            var reviewDetail = ""
-            var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName)
-            if (fetchReviews) {
+        val quoteMode = blogs.available
+        val quoteCandidates = ArrayList<DealCandidate>()
+        if (quoteMode) {
+            for (group in groups.take(maxGroups)) {
                 apiCalls++
-                val reviewSnippets = blogs.blog("${group.aptName} 실거주 후기", 5)
-                review = NaverBlogParser.pickReviewLine(reviewSnippets, group.aptName)
-                reviewDetail = NaverBlogParser.reviewDetail(reviewSnippets, group.aptName)
-                if (reviewSnippets.firstOrNull()?.link?.isNotEmpty() == true) {
-                    blogLink = reviewSnippets.first().link
+                val snippets = blogs.blog("${group.aptName} 급매", 10)
+                val pyeong = group.areaInfo.pyeong.roundToInt()
+                // 이 평형을 말한 글의 호가만 쓴다 — 다른 평형 급매 글은 후보에서 뺀다
+                val prices = NaverBlogParser.pricesForArea(snippets, group.excluUseAr, pyeong) ?: emptyList()
+                val asked = prices.minOrNull() ?: continue
+                val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
+                if (!candidate.bargain.isBargain) continue
+
+                var review = ""
+                var reviewDetail = ""
+                var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName)
+                if (fetchReviews) {
+                    apiCalls++
+                    val reviewSnippets = blogs.blog("${group.aptName} 실거주 후기", 5)
+                    review = NaverBlogParser.pickReviewLine(reviewSnippets, group.aptName)
+                    reviewDetail = NaverBlogParser.reviewDetail(reviewSnippets, group.aptName)
+                    if (reviewSnippets.firstOrNull()?.link?.isNotEmpty() == true) {
+                        blogLink = reviewSnippets.first().link
+                    }
                 }
+                quoteCandidates.add(candidate.copy(review = review, reviewDetail = reviewDetail, blogLink = blogLink))
+                if (quoteCandidates.size >= maxCandidates) break
             }
-            candidates.add(candidate.copy(review = review, reviewDetail = reviewDetail, blogLink = blogLink))
-            if (candidates.size >= maxCandidates) break
         }
 
-        val sorted = candidates.sortedByDescending { it.bargain.diffPct }.take(maxCandidates)
-        val alerts = sorted.map { DealAlert.fromCandidate(it) }
-        val message = when {
-            sorted.isNotEmpty() -> "급매 후보 ${sorted.size}건 · 단지 ${groups.size}곳 확인"
-            groups.isEmpty() -> "조건에 맞는 단지를 찾지 못했습니다 (지역·기간·평형을 넓혀 보세요)"
-            else -> "단지 ${groups.size}곳을 확인했지만 기준(${thresholdPct}%)보다 낮은 매물이 없습니다"
-        }
-        return ScanResult(sorted, alerts, message, true, regions.size, groups.size, apiCalls)
+        // 실거래 급락 — 키가 없으면 이것만, 키가 있으면 호가 후보 뒤에 붙인다
+        val dropFindings = DealDropDetector.detect(
+            records = inWindow,
+            window = window,
+            thresholdPct = thresholdPct,
+            band = band,
+            recentMonths = dropRecentMonths,
+            maxResults = maxCandidates
+        )
+        val takenKeys = quoteCandidates.map { "${it.aptName}|${it.areaInfo.typeLabel}" }.toSet()
+        val dropCandidates = dropFindings
+            .filter { "${it.group.aptName}|${it.group.areaInfo.typeLabel}" !in takenKeys }
+            .map { it.toCandidate().copy(blogLink = DealLinks.naverBlog(it.group.aptName)) }
+            .take(maxCandidates)
+
+        val merged = (quoteCandidates.sortedByDescending { it.bargain.diffPct } + dropCandidates)
+            .distinctBy { "${it.aptName}|${it.areaInfo.typeLabel}" }
+            .take(maxCandidates)
+        val alerts = merged.map { DealAlert.fromCandidate(it) }
+        val message = buildMessage(merged, groups.size, thresholdPct, quoteMode, dropRecentMonths)
+        return ScanResult(
+            candidates = merged,
+            alerts = alerts,
+            message = message,
+            ok = true,
+            scannedRegions = regions.size,
+            scannedGroups = groups.size,
+            apiCalls = apiCalls,
+            quoteCount = merged.count { it.mode == DealMode.QUOTE },
+            dropCount = merged.count { it.mode == DealMode.TRADE_DROP },
+            quoteMode = quoteMode
+        )
     }
+
+    private fun buildMessage(
+        candidates: List<DealCandidate>,
+        groupCount: Int,
+        thresholdPct: Double,
+        quoteMode: Boolean,
+        recentMonths: Int
+    ): String {
+        val quotes = candidates.count { it.mode == DealMode.QUOTE }
+        val drops = candidates.count { it.mode == DealMode.TRADE_DROP }
+        return when {
+            quotes > 0 && drops > 0 -> "급매 후보 ${quotes}건 · 실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인"
+            quotes > 0 -> "급매 후보 ${quotes}건 · 단지 ${groupCount}곳 확인"
+            drops > 0 -> "실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인 (최근 ${recentMonths}개월 vs 직전 평균)"
+            groupCount == 0 -> "조건에 맞는 단지를 찾지 못했습니다 (지역·기간·평형을 넓혀 보세요)"
+            !quoteMode -> "단지 ${groupCount}곳을 확인했지만 직전 평균보다 ${pctText(thresholdPct)}% 이상 낮은 실거래가 없습니다"
+            else -> "단지 ${groupCount}곳을 확인했지만 기준(${pctText(thresholdPct)}%)보다 낮은 매물이 없습니다"
+        }
+    }
+
+    private fun pctText(pct: Double): String =
+        if (pct == pct.toLong().toDouble()) pct.toLong().toString() else pct.toString()
 
     /**
      * 사용자가 직접 넣은 매물가를 실거래가와 비교한다 (단지명 부분일치 + 전용면적 가장 가까운 타입).
@@ -163,24 +245,25 @@ data class ManualCompare(val candidate: DealCandidate?, val error: String?)
 
 /**
  * 실제 공식 API 를 쓰는 소스. 스캔 도중 한 달이 실패해도 전체를 멈추지 않고 계속 모은다.
+ * 상세 자료가 0건이면 [MolitTradeClient] 가 일반 실거래가 API 로 자동 fallback 한다.
  */
-class ApiTradeSource(private val serviceKey: String) : TradeSource {
-    private val cache = HashMap<String, List<TradeRecord>?>()
+class ApiTradeSource(
+    private val client: MolitTradeClient
+) : TradeSource {
+    constructor(serviceKey: String) : this(MolitTradeClient(serviceKey))
+
+    var lastNote: String? = null
+        private set
 
     override fun month(region: Region, yyyymm: String): List<TradeRecord>? {
-        val key = "${region.lawdCd}:$yyyymm"
-        if (cache.containsKey(key)) return cache[key]
-        val result = ApiClients.fetchRtmsMonth(serviceKey, region.lawdCd, yyyymm)
-        val page = result.getOrNull()
-        if (page == null || !page.ok) {
-            cache[key] = null
-            return null
-        }
-        cache[key] = page.records
-        return page.records
+        val data = client.month(region.lawdCd, yyyymm)
+        data.note?.let { lastNote = it }
+        // 응답이 정상이면 0건이어도 빈 목록 — 조회 실패(null)와 구분한다
+        return if (data.ok || data.records.isNotEmpty()) data.records else null
     }
 }
 
+/** 네이버 블로그·이미지 검색 */
 class ApiBlogSource(
     private val clientId: String,
     private val clientSecret: String
@@ -194,4 +277,28 @@ class ApiBlogSource(
         val body = ApiClients.fetchNaverImage(clientId, clientSecret, query).getOrNull() ?: return ""
         return NaverBlogParser.firstImageLink(body)
     }
+
+    override val available: Boolean get() = true
+}
+
+/**
+ * v1.3 — 카카오/다음 블로그·웹 검색 (공식 API, REST API 키).
+ * 블로그 결과가 비면 웹 문서 검색으로 한 번 더 보완한다.
+ */
+class ApiKakaoBlogSource(
+    private val restKey: String,
+    private val useWebFallback: Boolean = true
+) : BlogSource {
+    override fun blog(query: String, display: Int): List<BlogSnippet> {
+        val body = ApiClients.fetchKakaoBlog(restKey, query, display).getOrNull() ?: return emptyList()
+        val docs = KakaoSearchParser.parseBlog(body)
+        if (docs.isNotEmpty() || !useWebFallback) return docs
+        val web = ApiClients.fetchKakaoWeb(restKey, query, 5).getOrNull() ?: return emptyList()
+        return KakaoSearchParser.parseWeb(web)
+    }
+
+    /** 카카오 이미지 검색은 별도 사용 설정이 필요해 평면도는 네이버 키가 있을 때만 쓴다. */
+    override fun image(query: String): String = ""
+
+    override val available: Boolean get() = true
 }

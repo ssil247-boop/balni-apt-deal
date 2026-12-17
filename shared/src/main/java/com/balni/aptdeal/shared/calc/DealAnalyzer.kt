@@ -99,6 +99,7 @@ data class Bargain(
 data class DealCandidate(
     val aptName: String,
     val excluUseAr: Double,
+    /** 호가 모드에서는 매물 호가, 실거래 급락 모드에서는 최근 최저 실거래가 */
     val askingWon: Long,
     val bargain: Bargain,
     /** 실거주 후기 한 줄 요약(없으면 빈 문자열) */
@@ -106,10 +107,14 @@ data class DealCandidate(
     val reviewDetail: String = "",
     val blogLink: String = "",
     val imageLink: String = "",
-    val recentTrades: List<TradeRecord> = emptyList()
+    val recentTrades: List<TradeRecord> = emptyList(),
+    /** 어떻게 찾았는지 — 호가 비교 / 실거래 급락 */
+    val mode: DealMode = DealMode.QUOTE,
+    /** 실거래 급락 모드에서 '최근'으로 본 개월 수 (호가 모드는 0) */
+    val dropMonths: Int = 0
 ) {
     val areaInfo get() = AreaCalc.info(excluUseAr)
-    val id: String get() = DealAnalyzer.candidateId(aptName, excluUseAr, askingWon)
+    val id: String get() = DealAnalyzer.candidateId(aptName, excluUseAr, askingWon, mode)
 }
 
 object DealAnalyzer {
@@ -216,8 +221,8 @@ object DealAnalyzer {
      * 단지명+타입+매물가를 묶는 안정적인 id — 같은 후보를 두 번 알리지 않기 위해 쓴다.
      * (문자열 hashCode 는 JVM 마다 같으므로 기기 간에도 동일하다.)
      */
-    fun candidateId(aptName: String, excluUseAr: Double, askingWon: Long): String {
-        val key = "$aptName|${AreaCalc.areaKey(excluUseAr)}|$askingWon"
+    fun candidateId(aptName: String, excluUseAr: Double, askingWon: Long, mode: DealMode = DealMode.QUOTE): String {
+        val key = "$aptName|${AreaCalc.areaKey(excluUseAr)}|$askingWon|${mode.code}"
         var hash = 1125899906842597L
         for (c in key) hash = 31 * hash + c.code
         return java.lang.Long.toHexString(hash)

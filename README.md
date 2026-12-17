@@ -7,7 +7,7 @@
 
 ---
 
-# Balni 부동산 급매 (balni-apt-deal) v1.2
+# Balni 부동산 급매 (balni-apt-deal) v1.3
 
 아파트 **실거래가 대비 급매**를 찾아 **로키드 AI 글래스 HUD**로 알려 주는 안드로이드 앱입니다.
 폰 앱이 국토교통부 실거래가 Open API로 기준가를 만들고, 네이버 검색 Open API로 급매 호가·실거주 후기를 확인한 뒤,
@@ -23,18 +23,18 @@
 | --- | --- |
 | ![폰 화면](screenshots/preview_phone_v1.png) | ![안경 HUD](screenshots/preview_glasses_hud_v1.png) |
 
-- 폰: **`안경 연결/연결 중지`** + **`매물 찾기 시작/종료`** 2버튼·**`안경 음성 제어` 스위치·`🎤 음성 명령`**·조건 설정·API 키·매물 직접 비교·급매 후보 카드·**`업데이트 확인 · 자동 펌업` / `안경 자동 펌업`**
-- 안경: 왼쪽 = 급매 알림 요약, 오른쪽 = 길게 눌러 상세(최근 실거래·실거주 후기). 상태줄 y=60, `#00FF66` 단색.
+- 폰: **`안경 연결/연결 중지`** + **`매물 찾기 시작/종료`** 2버튼·**`안경 음성 제어` 스위치·`🎤 음성 명령`**·조건 설정(인천 2026 개편 구 반영)·API 키(**네이버·카카오 선택**)·매물 직접 비교·**급매 후보 카드 + 실거래 급락 카드**·**`업데이트 확인 · 자동 펌업` / `안경 자동 펌업`**
+- 안경: 왼쪽 = 급매 알림 요약, 가운데 = 길게 눌러 상세(최근 실거래·실거주 후기), 오른쪽 = **실거래 급락(검색 키 없이) 480×640**. 상태줄 y=60, `#00FF66` 단색.
 - 이미지는 앱이 실제로 쓰는 `HudLayoutEngine` 좌표(JSON)로 `tools/render_preview.py` 가 그린 것입니다.
-- v1.2 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_2.png` (저장소에는 `screenshots/preview_phone_v1.png` 로 반영)
+- v1.3 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_3.png` (저장소에는 `screenshots/preview_phone_v1.png` 로 반영)
 
 ## 무엇을 하는 앱인가
 
 ```
 [폰] 조건 설정 → 국토교통부 실거래가 API(6/9/12개월) → 단지+타입(전용면적) 묶음
-      → 기준 실거래가(가장 최근 정상 거래 + 날짜) 계산
-      → 네이버 검색 API "단지명 급매" 글의 호가와 비교
-      → 기준보다 3·5·7·10% 이상 낮으면 급매 후보
+      ├─ (네이버·카카오 키 있음) "단지명 급매" 글의 호가 vs 기준 실거래가 → 급매 후보
+      └─ (키 없음) 최근 3개월 최저 실거래 vs 직전 기간 평균 → 실거래 급락 후보
+      → 기준보다 3·5·7·10% 이상 낮으면 후보
       → 블루투스 SPP(JSON 한 줄) → [안경] 초록 단색 HUD 알림 + TTS
 ```
 
@@ -52,11 +52,17 @@
   - 상태줄: `안경 미연결` / `안경 연결 대기 중` / `안경 연결됨 (1대)` + `매물 찾는 중 · 15분 간격` 또는 `매물 찾기 꺼짐`
 - **조건 설정**
   - 실거래가 비교 기간: **6개월 / 9개월 / 1년** (이번 달 포함, 예: 2026-12 기준 6개월 = 2026.07~2026.12)
-  - 지역: **서울(25개 구) / 인천(10개 구·군) / 경기(42개 시·구)** — 시도 칩으로 한 번에 고르거나 `구·시 자세히 선택`에서 중복 선택
+  - 지역: **서울(25개 구) / 인천(11개 구·군) / 경기(42개 시·구)** — 시도 칩으로 한 번에 고르거나 `구·시 자세히 선택`에서 중복 선택
+    - 인천은 **2026-07-01 행정체제 개편**을 반영했습니다: 중구+동구 → **제물포구(28125)**, 중구 섬 → **영종구(28155)**, 서구 → **서해구(28275) + 검단구(28290)**.
+      폐지된 옛 코드(28110·28140·**28260**)는 저장된 선택값이어도 새 코드로 펼쳐 조회합니다.
+      (실측: 옛 28260 은 2022~2026년 전 구간 0건, 서해구 294건·검단구 267건 — 2025-10 기준)
   - 평형/면적: 전체 / 20평대 / 30평대 / 40평대 이상 (전용면적 ㎡를 공급면적 기준 평형으로 환산)
   - 급매 기준: 기준 실거래가 대비 3% / 5% / 7% / 10% 이상 낮음
-- **공식 API 키 입력** — `data.go.kr` 서비스키, 네이버 `X-Naver-Client-Id` / `X-Naver-Client-Secret`.
+- **공식 API 키 입력** — `data.go.kr` 서비스키(필수), 네이버 `Client ID/Secret`(선택), **카카오 REST API 키(선택, v1.3)**.
   입력값은 **이 휴대폰의 `SharedPreferences` 에만** 저장되고 소스·APK·저장소에는 들어가지 않습니다.
+- **키가 없어도 동작 (v1.3)** — 네이버·카카오 키가 모두 비어 있으면 **실거래 급락 자동 탐지**로 동작합니다.
+  최근 3개월 실거래 최저가가 그 이전 기간 평균보다 3·5·7·10% 이상 낮은 단지·평형을 찾아 카드·안경 HUD 로 알리고,
+  네이버부동산·호갱노노는 단지명 검색 링크만 붙입니다. 키를 넣으면 호가·후기까지 함께 봅니다.
 - **매물 직접 비교** — 단지명·전용면적·매물 호가(만원)를 넣으면 그 단지·타입의 기준 실거래가와 비교해 카드로 보여 주고, 안경으로도 보냅니다.
 - **바로가기 링크** — 카드에서 **네이버 부동산 / 호갱노노 / 평면도·후기(네이버 검색)** 로 한 번에 이동합니다.
   (링크만 제공하며, 매물 사이트를 긁어 오지 않습니다.)
@@ -67,7 +73,7 @@
   - **`🎤 음성 명령`** 버튼으로 폰에서 같은 명령을 말해 실행할 수 있습니다.
 - **업데이트 확인 · 자동 펌업 (v1.2)** — 앱 정보 · 후원 카드에서
   - 앱을 열 때 백그라운드로, 그리고 `업데이트 확인 · 자동 펌업` 버튼으로 GitHub Release `apk-latest` 를 확인합니다(공개 API, 토큰 없음). 릴리스 노트의 `VERSION_CODE` 로 비교하고 자산 크기·갱신 시각을 표시합니다.
-  - 상태줄 `최신 버전 사용 중 (v1.2)` / `새 버전 있음 (v1.3) → 지금 업데이트`, 새 버전일 때만 위쪽에 얇은 배너.
+  - 상태줄 `최신 버전 사용 중 (v1.3)` / `새 버전 있음 (vX.X) → 지금 업데이트`, 새 버전일 때만 위쪽에 얇은 배너.
   - **폰 업데이트**: `sha256.txt` 의 해시와 내려받은 APK 의 SHA-256 이 **일치할 때만** `FileProvider` 로 설치 화면을 엽니다. 불일치 파일은 삭제합니다.
   - **안경 자동 펌업**: 안경 앱 APK 를 3,072바이트 조각으로 나눠 블루투스 SPP 로 보내고 `안경 전송 중 45%...` 진행률을 표시합니다. 안경은 크기·SHA-256 을 검증한 뒤 설치 화면을 엽니다.
   - `연결 시 안경 자동 펌업` 체크(기본 켜짐) + `안경 자동 펌업` 수동 버튼. 같은 버전은 성공 후 다시 보내지 않습니다.
@@ -99,17 +105,22 @@
 
 | API | 쓰임 | 발급처 |
 | --- | --- | --- |
-| 국토교통부 아파트 매매 실거래가 상세 자료 (`RTMSDataSvcAptTradeDev`) | 기준 실거래가·거래일 | 공공데이터포털(data.go.kr) → 활용신청 → 일반 인증키(Decoding) |
-| 네이버 검색 Open API (블로그/이미지) | 급매 호가·실거주 후기·평면도 | developers.naver.com → 애플리케이션 등록 → Client ID/Secret |
+| 국토교통부 아파트 매매 실거래가 상세 자료 (`RTMSDataSvcAptTradeDev`) | 1순위 — 기준 실거래가·거래일 | 공공데이터포털(data.go.kr) → 활용신청 → 일반 인증키(Decoding) |
+| 국토교통부 아파트 매매 실거래가 자료 (`RTMSDataSvcAptTrade`) | 0건·오류일 때 자동 fallback (선택) | data.go.kr 에서 같은 키로 한 번 더 활용신청 |
+| 네이버 검색 Open API (블로그/이미지) | 급매 호가·실거주 후기·평면도 (선택) | developers.naver.com → 애플리케이션 등록 → Client ID/Secret |
+| 카카오/다음 검색 API (`dapi.kakao.com/v2/search/blog`,`web`) | 급매 호가·후기 — 네이버 키 대체 (선택) | developers.kakao.com → 앱 생성 → REST API 키 |
 
 - `data.go.kr` 키를 넣을 때 **활용신청이 승인된 키**여야 합니다. 승인되지 않으면 앱이
   `서비스키가 이 API에 등록되어 있지 않습니다 …` 라는 안내를 보여 줍니다(코드 30).
-- 네이버 키가 없으면 실거래가 비교는 되지만, 급매 호가를 읽지 못해 후보가 만들어지지 않습니다.
+- **상세 자료가 0건인 지역**은 앱이 자동으로 일반 실거래가 API 로 한 번 더 조회합니다.
+  일반 API 활용신청이 없으면 `상세 자료 0건 · 일반 실거래가 API 는 활용신청이 필요합니다` 라고 상태줄에 남습니다.
+- 네이버·카카오 키가 모두 없으면 **실거래 급락 모드**로 동작합니다 (호가 후보는 만들어지지 않음).
 
 ## 데이터 출처와 법적 원칙
 
 - **국토교통부 실거래가 공개시스템 Open API** — 아파트 매매 실거래가(공공데이터, 공공누리)
 - **네이버 검색 Open API** — 블로그/이미지 검색 결과(공식 API)
+- **카카오/다음 검색 API** — 블로그·웹 문서 검색 결과(공식 API, `KakaoAK` 인증)
 - **Rokid-Maps / Rokid-Relay / rokid-vibe-notify** — 블루투스 SPP JSON 브리지와 초록 단색 HUD 구조를 참고했습니다.
   (`rokid-maps-kr` 앱의 `ProtocolCodec` · `HudStreamingService` · `HudView` 패턴을 이 앱 규모에 맞게 단순화)
 - **비공식 크롤링·스크래핑을 하지 않습니다.** 네이버 부동산(`land.naver.com`)·호갱노노(`hogangnono.com`)는
@@ -131,11 +142,11 @@ export ANDROID_HOME=/path/to/android-sdk
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest :glasses:testDebugUnitTest   # 단위·통합 테스트
-./gradlew :phone:assembleDebug :glasses:assembleDebug          # APK 2개
+./gradlew :phone:assembleRelease :glasses:assembleRelease      # APK 2개 (release, debug 키로 서명)
 
 # 결과
-phone/build/outputs/apk/debug/phone-debug.apk      → balni-apt-deal-phone-debug.apk
-glasses/build/outputs/apk/debug/glasses-debug.apk  → balni-apt-deal-glasses-debug.apk
+phone/build/outputs/apk/release/phone-release.apk      → balni-apt-deal-phone-debug.apk
+glasses/build/outputs/apk/release/glasses-release.apk  → balni-apt-deal-glasses-debug.apk
 ```
 
 ### 예상화면 미리보기
@@ -144,12 +155,17 @@ glasses/build/outputs/apk/debug/glasses-debug.apk  → balni-apt-deal-glasses-de
 ./gradlew :shared:testDebugUnitTest --tests '*PreviewExportTest*'   # HUD 좌표 JSON 내보내기
 python3 tools/render_preview.py                                     # 미리보기 이미지 렌더
 ```
-→ `downloads/balni-apt-deal/preview_phone_v1_2.png`, `downloads/balni-apt-deal/preview_glasses_hud_v1.png`
-(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_2.png` 의 사본)
+→ `downloads/balni-apt-deal/preview_phone_v1_3.png`, `downloads/balni-apt-deal/preview_glasses_hud_v1.png`
+(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_3.png` 의 사본)
 
-## 검증 상태 (v1.2)
+## 검증 상태 (v1.3)
 
-**자동 테스트로 확인한 것 (156개 전부 통과 — shared 117 · phone 21 · glasses 18)**
+**자동 테스트로 확인한 것 (185개 전부 통과 — shared 134 · phone 33 · glasses 18)**
+- **v1.3 키 없이 도는 스캔 (`DealDropDetectorTest` 8 · `TradeOnlyScanSimulationTest` 4)**: 최근 3개월 최저 vs 직전 평균(표본 2건 이상), 기준 비율·평형 필터·기간 밖·해제 거래 제외, 급락 후보 → 안경 알림 JSON(`mode=drop`, `dropMonths`) → HUD 480×640 글자 겹침 0건
+- **v1.3 인천 개편 코드 (`RegionCatalogTest` 2 · `MolitTradeClientTest` 8)**: 제물포구 28125·영종구 28155·서해구 28275·검단구 28290, 옛 28110/28140/28260 → 새 코드 펼침, 실제 요청에 28260 이 나가지 않음
+- **v1.3 실거래 fallback (`MolitTradeClientTest`)**: 상세 0건 → 일반 API 자동 조회, 일반 API 미등록(code 30) 안내, 두 API 모두 실패 시 실패 처리, 1000건 초과 페이지 이어받기, 월별 캐시
+- **v1.3 카카오 검색 (`KakaoSearchParserTest` 6)**: `<b>`·엔티티 제거, datetime→`YYYYMMDD`, 평형별 호가 추출, 오류 응답 문구, 깨진 JSON 방어
+- **v1.3 HUD (`HudLayoutTest`)**: `[실거래 급락]` 제목·`직전 평균`/`최근 3개월 최저 실거래`, 480×640 에서 글자 사각형 겹침 0건, 가격 박스 안 글자 포함 확인
 - v1.0·v1.1 검증 항목 전체 (기간 계산, 지역 카탈로그, 평형 환산·필터, 기준 실거래가·급매 비교, XML/JSON/블로그 파싱, 프로토콜 왕복, HUD 좌표 7종 해상도, 스캔→JSON→HUD 통합 시뮬레이션)
 - **v1.2 업데이트·펌업 (`ReleaseManifestTest` 7 · `ApkTransferTest` 7 · `UpdatePolicyTest` 11)**: 릴리스 JSON/`VERSION_CODE`/`VERSION_NAME`/`sha256.txt` 파싱, 해시 대소문자·불일치, 조각 수·재조립·해시, `apk_start`/`apk_chunk`/`apk_end` 왕복, 상태 문구·배너, 자동 펌업 트리거(낮은 버전·미보고 버전·반복 방지·자동 펌업 끔)
 - **v1.2 음성 (`VoiceCommandTest` 12 · `VoiceProtocolTest` 6 + 안경 `HudStateTest`)**: 12가지 발화 → 명령, `voice_start`/`voice_status`/`settings`/`version_info`/`apk_result` 왕복, 특수문자, 음성 설정 동기화, 듣는 중/알아들음/오류 표시, 상세·요약·다음 적용
@@ -162,12 +178,18 @@ python3 tools/render_preview.py                                     # 미리보�
   - 전체 정리(`stopAll`) 시 연결·스캔·작업 상태가 모두 초기화
 - 안경 `clear` 처리 (`HudStateTest` 1개): 연결 중지 메시지를 받으면 알림을 비우고 대기 화면으로 복귀
 
+**실제 공공데이터로 확인한 것 (2026-12-17, `TAGO_API_KEY` 로 직접 호출)**
+- 인천 서해구(28275) 2025-08~11 응답을 앱 파서로 읽어 **1,138건** 파싱 — 단지명·전용면적·거래금액(원)·계약일·법정동 모두 정상
+- 옛 인천 서구(28260)는 2022~2026년 전 구간 **totalCount=0** → 앱이 서해구·검단구로 펼쳐 조회(실제 요청에 28260 이 나가지 않음)
+- 같은 달 일반 실거래가 API(`RTMSDataSvcAptTrade`)는 이 키로 **`SERVICE_KEY_IS_NOT_REGISTERED_ERROR(30)`** → 앱이 `활용신청이 필요합니다` 로 안내
+- 실제 4개월치(1,138건)로 급락 탐지 실행 → 5% 기준 후보 10건(최대 19.2% 하락) 확인
+
 **실기기 확인이 필요한 것**
 - 폰과 로키드 안경의 실제 SPP 연결(페어링 상태·기기 클래스에 따라 접속 방식이 달라질 수 있음)
 - 실제 안경 앱 APK 무선 펌업(7MB 전송 시간·끊김 여부)과 안경의 패키지 설치 화면
 - 블루투스 SCO 마이크로 하는 한국어 음성 인식 정확도, 폰 마이크 대체 동작
 - 안경 해상도·시야에서 글자 크기 적정성, 도파관 밝기
-- data.go.kr 활용신청이 승인된 키로 실제 실거래가 수신(이 저장소 개발 환경에서는 키 미승인으로 오류 코드 30까지만 확인)
+- 카카오 REST API 키로 실제 호가 글 수신(`dapi.kakao.com` 은 키 없이 검증할 수 없음)
 - 네이버 키로 실제 호가·후기 수신
 
 ## 라이선스

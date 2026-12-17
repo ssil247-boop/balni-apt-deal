@@ -19,12 +19,33 @@ class RegionCatalogTest {
     }
 
     @Test
-    fun `인천 10개 구군 코드`() {
+    fun `인천 11개 구군 코드 (2026-07-01 개편 반영)`() {
         val incheon = RegionCatalog.of(Sido.INCHEON)
-        assertEquals(10, incheon.size)
+        assertEquals(11, incheon.size)
         assertEquals("28177", RegionCatalog.find("28177")?.lawdCd)  // 미추홀구
         assertEquals("미추홀구", RegionCatalog.find("28177")?.name)
         assertEquals("28720", RegionCatalog.find("28720")?.lawdCd)  // 옹진군
+    }
+
+    @Test
+    fun `2026 인천 행정개편 - 폐지 코드는 새 코드로 이어진다`() {
+        // 옛 인천 서구(28260) → 서해구(28275) + 검단구(28290)
+        assertTrue(RegionCatalog.isLegacy("28260"))
+        assertEquals(listOf("28275", "28290"), RegionCatalog.aliasesOf("28260"))
+        assertEquals("서해구", RegionCatalog.find("28275")?.name)
+        assertEquals("검단구", RegionCatalog.find("28290")?.name)
+        // 옛 인천 중구(28110) → 제물포구(28125) + 영종구(28155), 옛 동구(28140) → 제물포구
+        assertEquals(listOf("28125", "28155"), RegionCatalog.aliasesOf("28110"))
+        assertEquals(listOf("28125"), RegionCatalog.aliasesOf("28140"))
+        assertEquals("제물포구", RegionCatalog.find("28125")?.name)
+
+        // 예전에 저장된 선택값(28260)을 그대로 읽어도 새 두 구로 펼쳐진다
+        val resolved = RegionCatalog.resolve(listOf("28260"))
+        assertEquals(listOf("28275", "28290"), resolved.map { it.lawdCd })
+        assertEquals(listOf("서해구", "검단구"), resolved.map { it.name })
+        // 중구+동구를 함께 골랐어도 제물포구 중복 없이 정리된다
+        assertEquals(listOf("28125", "28155"), RegionCatalog.resolve(listOf("28110", "28140")).map { it.lawdCd })
+        assertTrue(RegionCatalog.legacyNotice("28260")!!.contains("서해구"))
     }
 
     @Test
@@ -56,7 +77,7 @@ class RegionCatalogTest {
     @Test
     fun `시도 전체 선택은 그 시도의 모든 코드`() {
         assertEquals(25, RegionCatalog.codesOf(Sido.SEOUL).size)
-        assertEquals(10, RegionCatalog.codesOf(Sido.INCHEON).size)
+        assertEquals(11, RegionCatalog.codesOf(Sido.INCHEON).size)
         val gyeonggi = RegionCatalog.codesOf(Sido.GYEONGGI)
         assertTrue(gyeonggi.contains("41117"))
         assertTrue(gyeonggi.contains("41830"))
@@ -66,9 +87,10 @@ class RegionCatalogTest {
     fun `시도 단위 여러 개 선택 - 서울+인천`() {
         val codes = RegionCatalog.codesOf(Sido.SEOUL) + RegionCatalog.codesOf(Sido.INCHEON)
         val picked = RegionCatalog.resolve(codes)
-        assertEquals(35, picked.size)
+        assertEquals(36, picked.size)
         assertTrue(picked.any { it.name == "강남구" })
         assertTrue(picked.any { it.name == "부평구" })
+        assertTrue(picked.any { it.name == "서해구" })
     }
 
     @Test
