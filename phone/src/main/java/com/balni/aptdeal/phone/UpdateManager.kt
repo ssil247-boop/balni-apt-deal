@@ -263,6 +263,8 @@ class UpdateManager(private val context: Context, private val prefs: Prefs) {
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("User-Agent", "BalniAptDeal/${BuildConfig.VERSION_NAME}")
             connection.setRequestProperty("Accept", accept)
+            // 프록시·CDN 이 압축을 걸면 SHA-256 이 어긋나므로 원본 바이트로 받는다.
+            connection.setRequestProperty("Accept-Encoding", "identity")
             val code = connection.responseCode
             if (code in 300..399) {
                 val location = connection.getHeaderField("Location")

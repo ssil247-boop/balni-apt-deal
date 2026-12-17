@@ -584,6 +584,8 @@ class DealMonitorService : Service() {
         if (!state.glassesLinkOn || link.clientCount <= 0) {
             lastMessage = "안경이 연결되지 않았습니다 — 안경 연결을 먼저 켜세요"
             publish()
+            // 전경 서비스만 켜 둔 채 남지 않게 정리한다 (안경 연결·스캔이 없으면 종료)
+            stopIfIdle()
             return
         }
         apkPushRunning = true
