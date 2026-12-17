@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.0 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.1 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.0 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_1.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
 import json
@@ -165,19 +165,22 @@ def build_phone_preview():
         rounded(d, [pad, y, W - pad, y + height], radius=28, fill=SURFACE, outline=DIVIDER)
         return y
 
-    # 1) 시작/종료 카드
+    # 1) 안경 연결 / 매물 찾기 카드 (v1.1: 두 버튼 분리)
     ch = 268
     card(y, ch)
     cx = pad + 32
     cy = y + 30
     d.ellipse([cx, cy + 6, cx + 20, cy + 26], fill=PRIMARY)
-    d.text((cx + 34, cy), "찾는 중 · 15분 간격 · 안경 1대 연결", font=f_body, fill=TEXT)
-    # 종료 상태 버튼 (실행 중이므로 빨간 '매물 찾기 종료')
+    d.text((cx + 34, cy), "안경 연결됨 (1대) · 매물 찾는 중 · 15분 간격", font=f_body, fill=TEXT)
+    # 두 상태 모두 켜져 있으므로 두 버튼 다 빨간 '연결 중지' / '매물 찾기 종료'
     by = cy + 60
-    rounded(d, [cx, by, W - pad - 32, by + 108], radius=24, fill=STOP)
-    label = "매물 찾기 종료"
-    tw = d.textlength(label, font=f_btn)
-    d.text(((W) / 2 - tw / 2, by + 26), label, font=f_btn, fill="#FFFFFF")
+    btn_w = (W - pad - 32 - cx - 16) / 2
+    f_btn2 = font(SANS, 34)
+    for i, lab in enumerate(["연결 중지", "매물 찾기 종료"]):
+        bx = cx + i * (btn_w + 16)
+        rounded(d, [bx, by, bx + btn_w, by + 108], radius=24, fill=STOP)
+        tw = d.textlength(lab, font=f_btn2)
+        d.text((bx + (btn_w - tw) / 2, by + 30), lab, font=f_btn2, fill="#FFFFFF")
     d.text((cx, by + 126), "마지막 스캔: 12-17 11:32 · 급매 후보 1건 · 단지 24곳 확인",
            font=f_small, fill=DIM)
     y += ch + 26
@@ -214,7 +217,7 @@ def build_phone_preview():
     cy += 40
     cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["3%", "5%", "7%", "10%"], 1) + 18
     d.text((cx, cy), "전용면적→공급면적 환산 평형(전용/0.74) 기준 · 84.97㎡ = 35평형", font=f_small, fill=DIM)
-    cy += 44
+    cy += 54
     d.text((cx, cy), "자동 스캔 간격", font=f_label, fill=DIM)
     cy += 40
     chip_row(d, cx, cy, W - 2 * (pad + 32), ["15분", "30분", "1시간", "수동"], 0)
@@ -335,11 +338,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.0 (versionCode 1) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.1 (versionCode 2) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1.png")
+    out = os.path.join(OUT, "preview_phone_v1_1.png")
     img.save(out)
     return out
 

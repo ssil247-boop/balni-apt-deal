@@ -35,6 +35,9 @@ data class HudState(
 
     fun withStatus(status: ScanStatus): HudState = copy(status = status)
 
+    /** 폰의 「연결 중지」 — 알림을 비우고 화면을 대기 상태로 돌린다 (TTS 도 함께 중지) */
+    fun cleared(): HudState = copy(alerts = emptyList(), index = 0, detail = false, closingMessage = "")
+
     companion object {
         const val MAX_ALERTS = 20
     }

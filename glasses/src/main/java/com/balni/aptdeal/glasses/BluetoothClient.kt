@@ -23,7 +23,8 @@ class BluetoothClient(
     private val context: Context,
     private val onDeal: (com.balni.aptdeal.shared.protocol.DealAlert) -> Unit,
     private val onStatus: (com.balni.aptdeal.shared.protocol.ScanStatus) -> Unit,
-    private val onConnection: (Boolean) -> Unit
+    private val onConnection: (Boolean) -> Unit,
+    private val onClear: () -> Unit = {}
 ) {
     companion object {
         private const val TAG = "BalniBtClient"
@@ -123,6 +124,7 @@ class BluetoothClient(
                 when (DealCodec.typeOf(line)) {
                     Protocol.MessageType.DEAL -> DealCodec.decodeDeal(line)?.let(onDeal)
                     Protocol.MessageType.STATUS -> DealCodec.decodeStatus(line)?.let(onStatus)
+                    Protocol.MessageType.CLEAR -> onClear()
                     else -> Log.d(TAG, "무시: ${line.take(80)}")
                 }
             }

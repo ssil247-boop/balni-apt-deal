@@ -93,6 +93,14 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             },
             onConnection = { connected ->
                 runOnUiThread { hudView.state = hudView.state.copy(btConnected = connected) }
+            },
+            onClear = {
+                // 폰에서 「연결 중지」를 누르면 안경 TTS/오디오를 즉시 멈추고 대기 화면으로
+                runOnUiThread {
+                    tts?.stop()
+                    lastSpokenId = ""
+                    hudView.state = hudView.state.cleared()
+                }
             }
         )
 

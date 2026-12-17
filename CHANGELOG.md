@@ -13,14 +13,41 @@
 로키드 AI 글래스 HUD 로 알려 주는 두 APK(폰 + 안경) 앱입니다.
 
 - 저장소: <https://github.com/ssil247-boop/balni-apt-deal>
-- 최신 테스트 빌드: v1.0 (`versionCode 1`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+- 최신 테스트 빌드: v1.1 (`versionCode 2`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 - **이 저장소와 APK 는 개인 개발·테스트용이며 일반 사용자는 다운로드·설치하지 마세요.**
 
 ## 버전 요약
 
 | 버전 | versionCode | 날짜 | 핵심 변경 | 오류·수정 |
 | --- | --- | --- | --- | --- |
+| v1.1 | 2 | 2026-12-17 | **`안경 연결 / 연결 중지` 버튼을 `매물 찾기 시작 / 종료` 와 분리** — 안경 연결(SPP 서버)과 주기 스캔을 독립 상태(`MonitorState`)로 관리, 연결 중지 시 안경 `clear`(TTS/오디오 중지) 전송, 폰 미리보기 갱신 | 개발 중 발견·수정 2건(아래) |
 | v1.0 | 1 | 2026-12-17 | 첫 배포. 폰↔안경 두 APK, 실거래가 6/9/12개월 비교, 서울·인천·경기 법정동코드 선택, 평형/타입 필터, 급매 기준 3·5·7·10%, 블루투스 SPP JSON 알림, 안경 초록 단색 HUD(상태줄 y=60), `매물 찾기 시작/종료` 토글, 테스트 가상 알림, 카카오페이 후원 | 개발 중 발견·수정 6건(아래) |
+
+## v1.1 (versionCode 2, 2026-12-17)
+
+### 새 기능
+- **폰 앱 — 첫 화면 맨 위 버튼 2개로 분리**
+  - **`안경 연결` / `연결 중지`**: 블루투스 SPP 서버만 따로 켜고 끈다.
+    - `안경 연결`: 매물 찾기를 켜지 않아도 `안경 연결 대기 중` → 안경 앱 접속 시 `안경 연결됨 (1대)`.
+    - `연결 중지`: 안경에 `clear` 메시지를 보내 **TTS/오디오를 멈추고** SPP 서버·세션을 정리한 뒤 `안경 미연결` 로 돌린다.
+      매물 찾기도 꺼져 있으면 전경 서비스까지 끝낸다.
+  - **`매물 찾기 시작` / `매물 찾기 종료`**: 주기 스캔만 따로 켜고 끈다.
+    - 안경이 연결돼 있으면 새 급매를 안경 HUD 로 자동 전송한다.
+    - `매물 찾기 종료` 를 눌러도 안경 연결이 켜져 있으면 연결은 유지되고, 둘 다 꺼지면 스캔 스레드·SPP·세션·전경 알림·WakeLock 을 모두 정리한다.
+  - 상태줄: `안경 미연결` / `안경 연결 대기 중` / `안경 연결됨 (1대)` + `매물 찾는 중 · 15분 간격` 또는 `매물 찾기 꺼짐`
+- **안경 앱** — 폰의 `연결 중지`(`clear`)를 받아 TTS/오디오를 즉시 중지하고 HUD를 대기 화면으로 되돌린다.
+- **예상화면** — `tools/render_preview.py` 를 갱신해 새 2버튼 상단 카드를 반영, `downloads/balni-apt-deal/preview_phone_v1_1.png` 및 저장소 `screenshots/preview_phone_v1.png` 재생성.
+
+### 개발 중 발견·수정한 오류
+1. **v1.0 `지금 한 번 스캔`·`테스트 알림`·`알림 보내기` 가 서비스를 계속 켜 둠** — 원샷 작업을 위해 켠 서비스가 `running` 상태로 남았음. v1.1 에서는 `oneShotPending` 으로 잠깐만 유지하고 작업이 끝나면(안경 연결·매물 찾기가 꺼져 있으면) 바로 정리하도록 수정.
+2. **`매물 찾기 시작` 직후 첫 스캔이 실제로는 15초 티커를 기다림** — 시작 3초 뒤 첫 스캔을 실행하도록 `scanTicker` 예약을 수정.
+
+### 검증
+- 단위·통합 테스트 **90개 전부 통과**(`shared` 62, `phone` 21, `glasses` 7).
+  - 새 테스트: `MonitorStateTest` 7개(안경 연결만·매물 찾기만·둘 다·한쪽만 끄기·원샷·전체 정리), `HudStateTest` 의 `clear` 처리 1개.
+- `./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest :glasses:testDebugUnitTest :phone:assembleDebug :glasses:assembleDebug` 성공.
+- **실기기(폰·안경) SPP 연결과 안경 시야 확인은 남아 있습니다.**
+
 
 ## v1.0 (versionCode 1, 2026-12-17)
 

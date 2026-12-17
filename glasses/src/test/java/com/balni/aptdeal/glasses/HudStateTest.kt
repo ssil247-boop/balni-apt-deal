@@ -70,4 +70,25 @@ class HudStateTest {
         // 알림이 없으면 화면은 대기 상태
         assertEquals(null, state.current)
     }
+
+    @Test
+    fun `폰의 연결 중지 clear 를 받으면 알림을 비우고 대기 화면으로 돌아간다`() {
+        var state = HudState()
+            .withAlert(alert("a"))
+            .withAlert(alert("b"))
+            .withStatus(ScanStatus(scanLabel = "15분", count = 2))
+            .copy(btConnected = true)
+        state = state.toggleDetail()
+        assertTrue(state.detail)
+
+        state = state.cleared()
+        assertTrue(state.alerts.isEmpty())
+        assertEquals(0, state.index)
+        assertFalse(state.detail)
+        assertEquals("", state.closingMessage)
+        // 연결·상태 정보는 그대로 두고 알림만 비운다
+        assertTrue(state.btConnected)
+        assertEquals("15분", state.status.scanLabel)
+        assertEquals(null, state.current)
+    }
 }

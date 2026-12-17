@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private var suppressWrites = false
 
+    private lateinit var btnGlassesToggle: Button
     private lateinit var btnToggle: Button
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
+        btnGlassesToggle = findViewById(R.id.btnGlassesToggle)
         btnToggle = findViewById(R.id.btnToggleScan)
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
@@ -206,6 +208,7 @@ class MainActivity : AppCompatActivity() {
             openUrl(prefs.supportUrl)
         }
 
+        wireGlassesToggle()
         wireToggle()
         btnTestAlert.setOnClickListener {
             DealMonitorService.sendTestAlert(this)
@@ -221,17 +224,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 토글 버튼 — 시작/종료 */
+    /** 안경 연결 / 연결 중지 — 매물 찾기와 독립 */
+    private fun wireGlassesToggle() {
+        btnGlassesToggle.setOnClickListener {
+            if (DealMonitorService.isGlassesLinkOn()) {
+                DealMonitorService.stopGlasses(this@MainActivity)
+                Toast.makeText(this@MainActivity, "안경 연결을 중지합니다", Toast.LENGTH_SHORT).show()
+            } else {
+                DealMonitorService.connectGlasses(this@MainActivity)
+                Toast.makeText(this@MainActivity, "안경 연결을 시작합니다 — 안경 앱을 켜세요", Toast.LENGTH_SHORT).show()
+            }
+            btnGlassesToggle.postDelayed({ refreshRunningState() }, 400)
+        }
+    }
+
+    /** 매물 찾기 시작/종료 — 안경 연결과 독립 */
     private fun wireToggle() {
         btnToggle.setOnClickListener {
-            if (DealMonitorService.isRunning()) {
-                DealMonitorService.stop(this@MainActivity)
+            if (DealMonitorService.isScanRunning()) {
+                DealMonitorService.stopScan(this@MainActivity)
                 Toast.makeText(this@MainActivity, "매물 찾기를 종료합니다", Toast.LENGTH_SHORT).show()
             } else {
                 if (prefs.dataKey.isBlank()) {
                     Toast.makeText(this@MainActivity, "공식 API 키를 먼저 저장하세요 (data.go.kr)", Toast.LENGTH_LONG).show()
                 }
-                DealMonitorService.start(this@MainActivity)
+                DealMonitorService.startScan(this@MainActivity)
                 Toast.makeText(this@MainActivity, "매물 찾기를 시작합니다", Toast.LENGTH_SHORT).show()
             }
             btnToggle.postDelayed({ refreshRunningState() }, 400)
@@ -376,17 +393,19 @@ class MainActivity : AppCompatActivity() {
     // ── 상태·결과 ─────────────────────────────────────────────────────
 
     private fun refreshRunningState() {
-        val running = DealMonitorService.isRunning()
-        btnToggle.text = if (running) getString(R.string.btn_stop) else getString(R.string.btn_start)
-        btnToggle.setBackgroundResource(if (running) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
-        statusDot.setBackgroundResource(if (running) R.drawable.bg_status_dot_on else R.drawable.bg_status_dot_off)
-        val glasses = DealMonitorService.glassesCount
-        val interval = if (prefs.intervalMinutes <= 0) "수동 스캔" else "${prefs.intervalMinutes}분 간격"
-        statusText.text = when {
-            running && glasses > 0 -> "찾는 중 · $interval · 안경 ${glasses}대 연결"
-            running -> "찾는 중 · $interval · 안경 연결 대기"
-            else -> "중지됨 · 안경 미연결"
-        }
+        val st = DealMonitorService.state
+        val scanning = st.scanActive
+        val glassesOn = st.glassesLinkOn
+
+        btnToggle.text = if (scanning) getString(R.string.btn_stop) else getString(R.string.btn_start)
+        btnToggle.setBackgroundResource(if (scanning) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
+
+        btnGlassesToggle.text = if (glassesOn) getString(R.string.btn_glasses_stop) else getString(R.string.btn_glasses_connect)
+        btnGlassesToggle.setBackgroundResource(if (glassesOn) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
+
+        statusDot.setBackgroundResource(if (st.serviceNeeded) R.drawable.bg_status_dot_on else R.drawable.bg_status_dot_off)
+        statusText.text = st.statusLine(prefs.intervalMinutes)
+
         val last = prefs.lastScanAt
         val message = DealMonitorService.lastMessage.ifBlank { prefs.lastStatus }
         lastScanText.text = if (last > 0L) {
