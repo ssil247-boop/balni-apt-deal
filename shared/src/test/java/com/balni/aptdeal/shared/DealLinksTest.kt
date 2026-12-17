@@ -27,12 +27,22 @@ class DealLinksTest {
     @Test
     fun `네이버부동산 검색 주소에 지역과 단지명이 함께 인코딩된다`() {
         assertEquals(
-            "https://m.land.naver.com/search/result/" +
+            "https://fin.land.naver.com/search?q=" +
                 "%EC%9D%B8%EC%B2%9C%20%EC%84%9C%ED%95%B4%EA%B5%AC%20%EC%B2%AD%EB%9D%BC%EB%8F%99%20%EB%91%90%EC%82%B0",
             DealLinks.naverLand("두산", "인천 서해구 청라동")
         )
         // 위치를 모르면 예전과 똑같이 단지명만
-        assertEquals("https://m.land.naver.com/search/result/%EC%97%AD%EC%82%BC%EC%9E%90%EC%9D%B4", DealLinks.naverLand("역삼자이"))
+        assertEquals("https://fin.land.naver.com/search?q=%EC%97%AD%EC%82%BC%EC%9E%90%EC%9D%B4", DealLinks.naverLand("역삼자이"))
+    }
+
+    /** v1.11 — 옛 m.land 주소는 쓰지 않는다 */
+    @Test
+    fun `네이버부동산 주소는 fin 도메인만 쓴다`() {
+        val url = DealLinks.naverLand("역삼자이", "서울 강남구 역삼동")
+        assertTrue(url.startsWith("https://fin.land.naver.com/search?q="))
+        assertFalse(url.contains("m.land.naver.com"))
+        assertFalse(url.contains("/search/result/"))
+        assertFalse(url.contains("+"))   // 공백은 + 가 아니라 %20
     }
 
     @Test

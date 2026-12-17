@@ -208,15 +208,30 @@ object ApiClients {
     private fun kakaoHeaders(restKey: String): Map<String, String> =
         mapOf("Authorization" to "KakaoAK ${restKey.trim()}")
 
+    /**
+     * 401/403 안내 문구 — v1.11
+     *
+     * 예) `실거래가 API 인증 실패 또는 일일 트래픽 한도 초과(403) — 키·활용신청·일일 한도를 확인하세요`
+     * 403 은 키가 틀린 경우와 하루 호출 한도를 넘긴 경우 둘 다에서 오기 때문에 둘을 함께 적는다.
+     */
+    fun quotaMessage(authLabel: String, code: Int): String =
+        "${authLabel.trim()} API 인증 실패 또는 일일 트래픽 한도 초과($code) — 키·활용신청·일일 한도를 확인하세요"
+
     fun naverSearchUrl(keyword: String, where: String = "blog"): String =
         "https://search.naver.com/search.naver?where=$where&query=${URLEncoder.encode(keyword, "UTF-8")}"
 
-    /** HTTP GET — 본문 문자열 */
+    /**
+     * HTTP GET — 본문 문자열
+     *
+     * @param authLabel 403 문구 앞에 붙는 서비스 이름. v1.11 — 기본값이 `"API"` 라서
+     *   **"API API 인증 실패(403)"** 처럼 `API` 가 두 번 겹쳐 나왔다. 실거래가(공공데이터포털)
+     *   호출은 이 기본값을 쓰므로 `"실거래가"` 로 바꾼다.
+     */
     fun requestText(
         url: String,
         headers: Map<String, String> = emptyMap(),
         retries: Int = 1,
-        authLabel: String = "API"
+        authLabel: String = "실거래가"
     ): Result<String> {
         var lastError: Exception? = null
         repeat(retries + 1) { attempt ->
@@ -236,9 +251,9 @@ object ApiClients {
                 }.orEmpty()
                 conn.disconnect()
                 if (code in 200..299) return Result.success(body)
-                // 401/403 이면 키 오류 (네이버·카카오)
+                // 401/403 이면 키 오류 또는 일일 호출 한도 초과 (공공데이터포털·네이버·카카오)
                 if (code == 401 || code == 403) {
-                    return Result.failure(IllegalStateException("${authLabel} API 인증 실패($code) — 키를 확인하세요"))
+                    return Result.failure(IllegalStateException(quotaMessage(authLabel, code)))
                 }
                 lastError = IllegalStateException("HTTP $code ${body.take(200)}")
             } catch (e: Exception) {

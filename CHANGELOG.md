@@ -13,13 +13,14 @@
 로키드 AI 글래스 HUD 로 알려 주는 두 APK(폰 + 안경) 앱입니다.
 
 - 저장소: <https://github.com/ssil247-boop/balni-apt-deal>
-- 최신 테스트 빌드: v1.10 (`versionCode 11`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+- 최신 테스트 빌드: v1.11 (`versionCode 12`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 - **이 저장소와 APK 는 개인 개발·테스트용이며 일반 사용자는 다운로드·설치하지 마세요.**
 
 ## 버전 요약
 
 | 버전 | versionCode | 날짜 | 핵심 변경 | 오류·수정 |
 | --- | --- | --- | --- | --- |
+| v1.11 | 12 | 2026-12-17 | **네이버부동산 링크를 `fin.land.naver.com/search?q=` 로 교체 · 403 오류 문구 정리** — 옛 `m.land.naver.com/search/result/` 제거, `실거래가 API 인증 실패 또는 일일 트래픽 한도 초과(403)` 로 `API API` 겹침 제거 | 테스트 7개 추가(327개) |
 | v1.10 | 11 | 2026-12-17 | **최근 30일 실제 매물 글만 호가로 · 카드에 출처 글 링크** — 네이버 `sort=date`·카카오 `sort=recency`, 30일 초과/작성일 없음 글 제외, "체감 유동성"·입지 분석·청약·전망·총정리 같은 칼럼·홍보글 제외, `DealAlert.sourceUrl`/`sourceDate` + 폰 카드 `[출처 글]` 버튼·작성일, `AlertCachePolicy` 형식 6 | 테스트 17개 추가(320개) + 60회 스트레스 |
 | v1.9 | 10 | 2026-12-17 | **급매물은 블로그·웹 게시글(호가)만 · 실거래가 정확도 근본 수정** — 키 없이 만든 '최근 3개월 최저 실거래' 급매 카드 제거(급락은 고급 옵션·기본 꺼짐), `fetchRtmsMonth` 최대 10페이지, 상한 이상치(중위가 +40%) 제외, 기준가 2층 이상 우선+최근 3개월 중위값, `areaKey` 1㎡ 단위, `AlertCachePolicy` 형식 5로 v1.8 이하 캐시 정리 | 실 API 검증(238건) + 60회 스트레스 + 테스트 22개 추가(303개) |
 | v1.8 | 9 | 2026-12-17 | **비정상 급락 기준 25% 강화** — 낙폭 상한 40% → 25%(24% 통과·25% 이상 제외), 호가·실거래 급락·이상치 제거·캐시에 일관 적용, `AlertCachePolicy` 형식 4로 v1.7 이하 캐시 자동 정리, 조건 설정에 25% 안내 문구 | 테스트 3개 추가(281개) |
@@ -31,6 +32,38 @@
 | v1.2 | 3 | 2026-12-17 | **자동 업데이트 · 안경 자동 펌업(APK 블루투스 전송 + SHA-256 검증) · 안경 음성 제어/폰 음성 명령** — GitHub Release `apk-latest` 확인, `업데이트 확인 · 자동 펌업`/`안경 자동 펌업`, `안경 음성 제어` 스위치와 `🎤 음성 명령`, 새버전 배너 | 개발 중 발견·수정 2건 + 시뮬레이션 테스트 15개 추가 |
 | v1.1 | 2 | 2026-12-17 | **`안경 연결 / 연결 중지` 버튼을 `매물 찾기 시작 / 종료` 와 분리** — 안경 연결(SPP 서버)과 주기 스캔을 독립 상태(`MonitorState`)로 관리, 연결 중지 시 안경 `clear`(TTS/오디오 중지) 전송, 폰 미리보기 갱신 | 개발 중 발견·수정 2건(아래) |
 | v1.0 | 1 | 2026-12-17 | 첫 배포. 폰↔안경 두 APK, 실거래가 6/9/12개월 비교, 서울·인천·경기 법정동코드 선택, 평형/타입 필터, 급매 기준 3·5·7·10%, 블루투스 SPP JSON 알림, 안경 초록 단색 HUD(상태줄 y=60), `매물 찾기 시작/종료` 토글, 테스트 가상 알림, 카카오페이 후원 | 개발 중 발견·수정 6건(아래) |
+
+## v1.11 (versionCode 12, 2026-12-17)
+
+### 왜 고쳤나
+1. 카드의 **`네이버부동산`** 버튼이 `https://m.land.naver.com/search/result/<지역 단지명>` 로 열렸습니다. 이 주소는 더 이상 쓰지 않는 옛 경로여서, 지금은 `fin.land.naver.com` 으로 넘어가거나 "검색결과가 없습니다" 화면이 나왔습니다.
+2. 실거래가 403 오류가 **`실거래가 API API 인증 실패(403)`** 처럼 `API` 가 두 번 겹쳐 나왔습니다.
+
+### 1. 네이버부동산 링크 — 현재 정식 주소로
+- `DealLinks.naverLand()` → **`https://fin.land.naver.com/search?q=<지역 단지명>`**
+  (예: `https://fin.land.naver.com/search?q=인천 서해구 청라동 두산` — 공백은 `%20`)
+- 검색어는 v1.6 그대로 **`지역 단지명`** 이고, 위치를 모르면 단지명만 씁니다.
+- 2026-12 브라우저 확인: `fin.land.naver.com/search?q=역삼자이` → `단지 1개 · 아파트 역삼자이 서울시 강남구 역삼동` 정상 표시,
+  `search?q=서울 강남구 역삼동 역삼자이`(지역+단지명 형식)도 단지 1개를 찾습니다.
+- 참고: 옛 `m.land.naver.com/search/result/…` 는 **죽은 주소가 아니라 `fin` 으로 리다이렉트되는 별칭**이었습니다(같은 날 확인). 그래도 레거시 경로에 기대지 않도록 정식 주소로 바꿉니다.
+- 네이버 지도·호갱노노·네이버 블로그 링크는 변경 없음.
+
+### 2. 403 오류 문구
+- 원인: `ApiClients.requestText(authLabel: String = "API")` 기본값 + `"${authLabel} API 인증 실패($code)"` 조합.
+  실거래가(공공데이터포털) 호출은 `authLabel` 을 넘기지 않아 `API API …` 가 됐습니다.
+- 기본값을 **`"실거래가"`** 로 바꾸고 문구를 **`quotaMessage()`** 로 분리했습니다.
+  - `실거래가 API 인증 실패 또는 일일 트래픽 한도 초과(403) — 키·활용신청·일일 한도를 확인하세요`
+  - `네이버 API …(403)`, `카카오 API …(401)` 도 같은 형식으로 겹침 없이 나옵니다.
+- 403 은 키 오류와 하루 호출 한도 초과 둘 다에서 오므로 두 가지를 함께 안내합니다.
+
+### 테스트·검증
+- **전체 327개 테스트 통과** (shared 222 · phone 86 · glasses 19, 실패 0) — 신규 7개
+  - `V111LinkQuotaTest` 6 — 카드 버튼 주소가 `fin` 인지·옛 경로 미포함, 위치 없을 때 단지명만, 403/401 문구에 `API` 1회만, 실거래가·네이버·카카오 문구 형식
+  - `DealLinksTest` +1 — `fin.land.naver.com/search?q=` 로만 만들고 `m.land.naver.com`·`/search/result/`·`+` 를 쓰지 않음
+  - `DealLinksTest`·`ProtocolTest`·`DirectDealScanSimulationTest` 의 옛 `m.land` 단언을 `fin` 으로 교체
+- 60회 스트레스(`V110StressSimulationTest`, `V19StressSimulationTest`)·시뮬레이션 전수 포함 통과
+- 폰·안경 release APK 를 `aapt2 dump badging` 으로 확인 → 두 APK 모두 `versionCode='12' versionName='1.11'`,
+  서명은 v1.10 과 같은 debug 인증서(SHA-256 `e1044484…8462`), dex 문자열에 `fin.land.naver.com`·`일일 트래픽 한도 초과` 포함·`m.land.naver.com` 없음
 
 ## v1.10 (versionCode 11, 2026-12-17)
 
@@ -195,6 +228,7 @@
   단지가 많은 경우 단지명만으로 검색하면 엉뚱한 지역이 열렸습니다.
 - `DealLinks.query()` 가 **`지역 단지명`** 을 만들고 `naverLand`·`hogangnono`·`naverMap`·`naverBlog` 가 위치를 받습니다.
   예) `https://m.land.naver.com/search/result/인천 서해구 청라동 두산` · `.../search?q=인천 서해구 청라동 공작아파트`
+  *(→ v1.11 에서 네이버부동산 주소는 `fin.land.naver.com/search?q=…` 로 바뀜)*
 - 폰 카드의 `네이버부동산` / `호갱노노` / `평면도·후기` 버튼과 스캐너가 만드는 블로그 링크가 모두 위치를 포함합니다.
   위치를 모르면 예전처럼 단지명만 씁니다.
 

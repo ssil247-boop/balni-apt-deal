@@ -127,7 +127,7 @@ class DirectDealScanSimulationTest {
 
         // 네이버부동산·호갱노노·평면도 검색에 지역 + 단지명이 들어간다
         assertEquals(
-            "https://m.land.naver.com/search/result/" +
+            "https://fin.land.naver.com/search?q=" +
                 "%EC%9D%B8%EC%B2%9C%20%EC%84%9C%ED%95%B4%EA%B5%AC%20%EC%B2%AD%EB%9D%BC%EB%8F%99%20%EC%B2%AD%EB%9D%BC%EC%9E%90%EC%9D%B4",
             DealLinks.naverLand(decoded.aptName, decoded.locationLine())
         )

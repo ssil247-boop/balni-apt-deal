@@ -113,7 +113,7 @@ class ProtocolTest {
 
     @Test
     fun `바로가기 링크`() {
-        assertEquals("https://m.land.naver.com/search/result/%EC%97%AD%EC%82%BC%EC%9E%90%EC%9D%B4", DealLinks.naverLand("역삼자이"))
+        assertEquals("https://fin.land.naver.com/search?q=%EC%97%AD%EC%82%BC%EC%9E%90%EC%9D%B4", DealLinks.naverLand("역삼자이"))
         assertEquals("https://hogangnono.com/search?q=%EC%97%AD%EC%82%BC%EC%9E%90%EC%9D%B4", DealLinks.hogangnono("역삼자이"))
         assertTrue(DealLinks.naverBlog("역삼자이").contains("%EA%B8%89%EB%A7%A4"))  // "급매"
         // 띄어쓰기는 %20 으로

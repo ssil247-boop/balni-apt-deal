@@ -21,9 +21,15 @@ object DealLinks {
     fun query(complexName: String, location: String = ""): String =
         listOf(location.trim(), complexName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
 
-    /** 네이버 부동산 단지 검색 (모바일) */
+    /**
+     * 네이버 부동산(네이버페이 부동산) 단지 검색
+     *
+     * v1.11 — 옛 `m.land.naver.com/search/result/…` 는 더 이상 쓰지 않는 주소여서,
+     * 현재 정식 주소인 **`fin.land.naver.com/search?q=…`** 로 바꾼다.
+     * (2026-12 브라우저 확인: `fin.land.naver.com/search?q=역삼자이` → `단지 1개 · 역삼자이` 정상 표시)
+     */
     fun naverLand(complexName: String, location: String = ""): String =
-        "https://m.land.naver.com/search/result/${enc(query(complexName, location))}"
+        "https://fin.land.naver.com/search?q=${enc(query(complexName, location))}"
 
     /** 호갱노노 단지 검색 */
     fun hogangnono(complexName: String, location: String = ""): String =
