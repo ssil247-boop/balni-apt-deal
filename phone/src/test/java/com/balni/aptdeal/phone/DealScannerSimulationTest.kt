@@ -58,7 +58,7 @@ class DealScannerSimulationTest {
     )
 
     private fun snippet(title: String, desc: String, link: String = "https://blog.naver.com/x/1") =
-        BlogSnippet(title = title, description = desc, blogger = "테스터", postDate = "20261210", link = link)
+        BlogSnippet(title = title, description = desc, blogger = "청라대박부동산", postDate = "20261210", link = link)
 
     private val gangnam = RegionCatalog.find("11680")!!       // 서울 강남구
     private val yeonsu = RegionCatalog.find("28185")!!        // 인천 연수구
@@ -127,7 +127,7 @@ class DealScannerSimulationTest {
         val blogs = FakeBlogs(
             mapOf(
                 // v1.7 — 급매·후기 검색어에 법정동이 붙는다 ("송도동 송도더샵 급매")
-                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억")),
+                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억 매매")),
                 "송도동 송도더샵 실거주 후기" to emptyList()
             )
         )
@@ -202,7 +202,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억")),
+                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -366,7 +366,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억")),
+                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -385,7 +385,7 @@ class DealScannerSimulationTest {
         val blogs = FakeBlogs(
             mapOf(
                 "역삼자이 급매" to listOf(
-                    snippet("[급매] 역삼자이 34평", "실거주 후기: 역 5분, 조용하고 주차 넉넉. 34평 9억 급매 8억 4,000만원")
+                    snippet("[급매] 역삼자이 34평", "실거주 후기: 역 5분, 조용하고 주차 넉넉. 34평 급매 8억 4,000만원")
                 ),
                 "역삼자이 실거주 후기" to listOf(
                     snippet("역삼자이 실거주 후기", "지하철역 도보 5분이고 단지가 조용합니다. 관리 상태 좋습니다.", "https://blog.naver.com/review/9")
@@ -428,7 +428,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억")),
+                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )

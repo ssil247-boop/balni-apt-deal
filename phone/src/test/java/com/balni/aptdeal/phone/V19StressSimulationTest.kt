@@ -115,8 +115,8 @@ class V19StressSimulationTest {
             return prices.mapIndexed { i, price ->
                 BlogSnippet(
                     title = "$name 급매 ${price}만원",
-                    description = "${name} ${price}만원 급매입니다. ${if (i == 0) "역 5분 조용합니다." else ""}",
-                    blogger = "테스터",
+                    description = "${name} 3층 ${price}만원 급매입니다. ${if (i == 0) "역 5분 조용합니다." else ""}",
+                    blogger = "청라대박부동산",
                     postDate = "20261210",
                     link = "https://blog.naver.com/x/$i"
                 )

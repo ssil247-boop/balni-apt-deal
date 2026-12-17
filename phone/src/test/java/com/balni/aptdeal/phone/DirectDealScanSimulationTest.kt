@@ -168,7 +168,7 @@ class DirectDealScanSimulationTest {
                     BlogSnippet(
                         title = "두산 25평 급매",
                         description = "25평 9억 2,000만원 급매입니다",
-                        blogger = "테스터",
+                        blogger = "청라대박부동산",
                         postDate = "20261210",
                         link = "https://blog.naver.com/x/1"
                     )

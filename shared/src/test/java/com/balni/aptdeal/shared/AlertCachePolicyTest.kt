@@ -37,9 +37,12 @@ class AlertCachePolicyTest {
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_DROP_CAP_25, 1))
         // v1.10 — 출처 글 링크·작성일: v1.9 이하 캐시(형식 5)도 첫 실행 때 한 번 더 비운다
         assertEquals(AlertCachePolicy.FORMAT_SOURCE_LINK, 6)
-        assertEquals(6, AlertCachePolicy.FORMAT_CURRENT)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_QUOTE_ONLY, 2))
-        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SOURCE_LINK, 2))
+        // v1.12 — 작성 중개소 표식: 중개소 확인 전 카드(형식 6)도 첫 실행 때 한 번 더 비운다
+        assertEquals(AlertCachePolicy.FORMAT_AGENCY_VERIFIED, 7)
+        assertEquals(7, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SOURCE_LINK, 2))
+        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_AGENCY_VERIFIED, 2))
     }
 
     @Test
@@ -102,6 +105,7 @@ class AlertCachePolicyTest {
     @Test
     fun `안내 문구는 다시 스캔하도록 이끈다`() {
         assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("지금 한 번 스캔"))
-        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("블로그·웹 급매물"))
+        // v1.12 — 무엇을 다시 찾는지(공인중개사가 쓴 단일 매매 글)를 그대로 알려 준다
+        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("공인중개사가 쓴 단일 매매 글"))
     }
 }

@@ -59,7 +59,7 @@ class V19QuoteOnlyScanTest {
     )
 
     private fun snippet(title: String, desc: String) =
-        BlogSnippet(title = title, description = desc, blogger = "테스터", postDate = "20261210", link = "https://blog.naver.com/x/1")
+        BlogSnippet(title = title, description = desc, blogger = "청라대박부동산", postDate = "20261210", link = "https://blog.naver.com/x/1")
 
     /** 59.84㎡·59.93㎡ 두 거래 + 84.97㎡ 한 거래 (v1.9 는 1㎡ 단위로 묶는다) */
     private fun smallTypes() = mapOf(
@@ -74,7 +74,7 @@ class V19QuoteOnlyScanTest {
     fun `59_84제곱미터와 59_93제곱미터 표본이 한 타입으로 합쳐져 기준가가 만들어진다`() {
         val blogs = FakeBlogs(
             mapOf(
-                "청라동 청라자이 급매" to listOf(snippet("청라자이 급매", "청라자이 6억 6,000만원 급매")),
+                "청라동 청라자이 급매" to listOf(snippet("청라자이 24평 급매", "청라자이 24평 6억 6,000만원 급매")),
                 "청라동 청라자이 실거주 후기" to emptyList()
             )
         )

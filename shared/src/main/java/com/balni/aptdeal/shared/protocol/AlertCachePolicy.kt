@@ -2,6 +2,7 @@ package com.balni.aptdeal.shared.protocol
 
 import com.balni.aptdeal.shared.calc.DealAnalyzer
 import com.balni.aptdeal.shared.calc.DealMode
+import com.balni.aptdeal.shared.parse.AgencyListingFilter
 
 /**
  * 폰에 저장해 두는 **급매 후보 캐시**(`last_alerts`) 정리 규칙. (v1.6 → v1.9)
@@ -28,6 +29,11 @@ import com.balni.aptdeal.shared.calc.DealMode
  *
  * v1.10 — 카드마다 **출처 글 링크·작성일**을 남긴다. v1.9 이하 캐시에는 출처가 없어
  * "이 매물 어디서 찾았어?"에 답할 수 없으므로 형식 **6** 으로 올려 한 번 비운다.
+ *
+ * v1.12 — **공인중개사가 쓴 단일 매매 글만** 호가로 인정한다. v1.11 이하 캐시에는 중개소 표식이 없는
+ * 카드(과거 실거래가·개인 블로거·여러 단지 모음 글에서 만든 호가)가 남아 있고, 10% 이상인데 정밀 검증을
+ * 거치지 않은 카드도 있다. 형식 **7** 로 올려 첫 실행에 통째로 비우고, 읽을 때도
+ * **10% 이상인데 작성 중개소가 없는 호가 카드**는 화면으로 내보내지 않는다.
  */
 object AlertCachePolicy {
 
@@ -49,12 +55,15 @@ object AlertCachePolicy {
     /** 출처 글 링크(`src`)·작성일(`srcDate`)이 들어간 형식 — v1.10 */
     const val FORMAT_SOURCE_LINK = 6
 
+    /** 작성 중개소(`agency`)가 들어가고, 10% 이상은 정밀 검증을 거친 형식 — v1.12 */
+    const val FORMAT_AGENCY_VERIFIED = 7
+
     /** 지금 앱이 쓰는 형식 */
-    const val FORMAT_CURRENT = FORMAT_SOURCE_LINK
+    const val FORMAT_CURRENT = FORMAT_AGENCY_VERIFIED
 
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보(출처 없는 카드·실거래 급락·기준가 오류 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 출처 글 링크가 붙은 블로그·웹 급매물을 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보(중개소 확인 전·과거 실거래가·출처 없는 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 공인중개사가 쓴 단일 매매 글만 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =
@@ -65,11 +74,16 @@ object AlertCachePolicy {
      *  · 위치가 비면 카드 맨 윗줄이 사라진다
      *  · 25% 이상 낙폭(이상치)은 다시 확인해도 나오면 안 된다
      *  · 실거래 급락 카드는 옵션을 켠 경우에만 보여 준다 (기본 꺼짐·v1.9)
+     *  · 10% 이상 급매인데 작성 중개소가 없는 호가 카드는 오탐 가능성이 커서 내보내지 않는다 (v1.12)
      */
     fun keeps(alert: DealAlert, allowTradeDrops: Boolean = false): Boolean {
         if (alert.locationLine().isBlank()) return false
         if (alert.diffPct >= DealAnalyzer.MAX_ABNORMAL_DROP_PCT) return false
         if (alert.mode == DealMode.TRADE_DROP && !allowTradeDrops) return false
+        if (alert.mode == DealMode.QUOTE &&
+            alert.diffPct >= AgencyListingFilter.STRICT_DISCOUNT_PCT &&
+            alert.agency.isBlank()
+        ) return false
         return true
     }
 

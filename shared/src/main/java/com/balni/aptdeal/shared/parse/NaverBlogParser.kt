@@ -27,6 +27,14 @@ object NaverBlogParser {
     /** 급매 글에서 뽑은 금액 하나 */
     data class PriceMention(val priceWon: Long, val sourceText: String)
 
+    /**
+     * 글 안에서 찾은 금액 하나와 **그 자리**(글자 위치). (v1.12)
+     *
+     * [AgencyListingFilter] 가 금액 앞뒤 문맥(`실거래`·`시세`·`급매` …)을 따로 보려면
+     * 금액이 글 어디에 있었는지 알아야 해서 위치까지 돌려준다.
+     */
+    data class PriceSpan(val priceWon: Long, val start: Int, val end: Int, val sourceText: String)
+
     /** 현실적인 아파트 호가 범위 — 이 밖의 숫자는 금액으로 보지 않는다 */
     private const val MIN_WON = 30_000_000L      // 3,000만원
     private const val MAX_WON = 5_000_000_000L   // 50억원
@@ -172,10 +180,19 @@ object NaverBlogParser {
      * 글에서 금액을 뽑는다. 금액 뒤에 '만원/억' 이 붙은 것만 인정해
      * 층수·면적·날짜 같은 숫자를 금액으로 잘못 읽지 않게 한다.
      */
-    fun extractPrices(text: String): List<PriceMention> {
+    fun extractPrices(text: String): List<PriceMention> =
+        priceSpans(text).map { PriceMention(it.priceWon, it.sourceText) }.distinctBy { it.priceWon }
+
+    /**
+     * 글에서 금액과 **그 위치**를 함께 뽑는다. (v1.12)
+     *
+     * 규칙은 [extractPrices] 와 같다 — 금액 뒤에 '만원/억' 이 붙은 것만, 앞 문맥이 전세·보증금·대출이면 뺀다.
+     * 위치는 원문 [text] 기준 글자 index 다(가운데 `\u00A0` 만 공백으로 바꾼 문자열에서 잰다).
+     */
+    fun priceSpans(text: String): List<PriceSpan> {
         if (text.isBlank()) return emptyList()
         val normalized = text.replace('\u00A0', ' ')
-        val mentions = ArrayList<PriceMention>()
+        val spans = ArrayList<PriceSpan>()
 
         // 한 번의 스캔으로 읽는다 — "8억 5,000만" 을 억+만 따로 세어 두 번 잡?는 실수를 막기 위해
         //  ① 억(뒤에 만/천이 붙을 수 있음) ② 만원 단독  순서로 왼쪽부터 가장 길게 매칭한다.
@@ -194,13 +211,13 @@ object NaverBlogParser {
                     val tail = tailRaw.toLongOrNull() ?: 0L
                     won += if (m.groupValues[3] == "천") tail * 10_000_000L else tail * 10_000L
                 }
-                addMention(mentions, won, m.value)
+                addSpan(spans, won, m.range.first, m.range.last + 1, m.value)
             } else {
                 val man = m.groupValues[4].replace(",", "").toLongOrNull() ?: continue
-                addMention(mentions, man * 10_000L, m.value)
+                addSpan(spans, man * 10_000L, m.range.first, m.range.last + 1, m.value)
             }
         }
-        return mentions.distinctBy { it.priceWon }
+        return spans
     }
 
     /**
@@ -228,8 +245,8 @@ object NaverBlogParser {
         return nonSaleAt > saleAt
     }
 
-    private fun addMention(list: MutableList<PriceMention>, won: Long, source: String) {
-        if (won in MIN_WON..MAX_WON) list.add(PriceMention(won, source.trim()))
+    private fun addSpan(list: MutableList<PriceSpan>, won: Long, start: Int, end: Int, source: String) {
+        if (won in MIN_WON..MAX_WON) list.add(PriceSpan(won, start, end, source.trim()))
     }
 
     /**

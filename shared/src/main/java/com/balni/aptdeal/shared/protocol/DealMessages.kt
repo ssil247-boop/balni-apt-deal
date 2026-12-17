@@ -53,6 +53,8 @@ object Protocol {
     const val SOURCE_URL = "src"
     /** v1.10 — 그 글의 작성일 `YYYY.MM.DD` */
     const val SOURCE_DATE = "srcDate"
+    /** v1.12 — 이 호가를 적은 중개소 이름 — 예: `대박부동산` */
+    const val AGENCY = "agency"
 
     // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
     /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
@@ -174,7 +176,9 @@ data class DealAlert(
     /** v1.10 — 이 호가를 적은 원문 글 주소 (모르면 빈 문자열) */
     val sourceUrl: String = "",
     /** v1.10 — 원문 글 작성일 `YYYY.MM.DD` (모르면 빈 문자열) */
-    val sourceDate: String = ""
+    val sourceDate: String = "",
+    /** v1.12 — 이 호가를 적은 중개소 이름 — 예: `대박부동산` (모르면 빈 문자열) */
+    val agency: String = ""
 ) {
     val isLower: Boolean get() = diffWon > 0L
 
@@ -211,11 +215,21 @@ data class DealAlert(
 
     /**
      * 출처 한 줄 — `출처 글 2026.12.10 작성` (v1.10)
-     * 원문 주소가 없으면 빈 문자열(카드에서 출처줄을 숨긴다).
+     * v1.12 — 작성 중개소가 있으면 앞에 붙인다: `대박부동산 작성 · 출처 글 2026.12.10 작성`
+     * 원문 주소도 중개소도 없으면 빈 문자열(카드에서 출처줄을 숨긴다).
      */
     fun sourceLine(): String {
-        if (sourceUrl.isBlank()) return ""
-        return if (sourceDate.isBlank()) "출처 글 (작성일 미확인)" else "출처 글 $sourceDate 작성"
+        val who = agency.trim()
+        val source = when {
+            sourceUrl.isBlank() -> ""
+            sourceDate.isBlank() -> "출처 글 (작성일 미확인)"
+            else -> "출처 글 $sourceDate 작성"
+        }
+        return when {
+            who.isBlank() -> source
+            source.isBlank() -> "$who 작성"
+            else -> "$who 작성 · $source"
+        }
     }
 
     /** 카드 배지 — "5.2% 낮음" / "실거래 급락 5.2%" */
@@ -266,7 +280,8 @@ data class DealAlert(
                 dropMonths = c.dropMonths,
                 location = c.location,
                 sourceUrl = c.sourceUrl,
-                sourceDate = c.sourceDate
+                sourceDate = c.sourceDate,
+                agency = c.agency
             )
         }
 
@@ -364,6 +379,7 @@ object DealCodec {
         sb.append(q(Protocol.LOCATION)).append(':').append(q(alert.location)).append(',')
         sb.append(q(Protocol.SOURCE_URL)).append(':').append(q(alert.sourceUrl)).append(',')
         sb.append(q(Protocol.SOURCE_DATE)).append(':').append(q(alert.sourceDate)).append(',')
+        sb.append(q(Protocol.AGENCY)).append(':').append(q(alert.agency)).append(',')
         sb.append(q(Protocol.TRADES)).append(":[")
         alert.recentTrades.forEachIndexed { index, (date, price) ->
             if (index > 0) sb.append(',')
@@ -535,7 +551,8 @@ object DealCodec {
             dropMonths = map.num(Protocol.DROP_MONTHS).toInt(),
             location = map.str(Protocol.LOCATION),
             sourceUrl = map.str(Protocol.SOURCE_URL),
-            sourceDate = map.str(Protocol.SOURCE_DATE)
+            sourceDate = map.str(Protocol.SOURCE_DATE),
+            agency = map.str(Protocol.AGENCY)
         )
     }
 

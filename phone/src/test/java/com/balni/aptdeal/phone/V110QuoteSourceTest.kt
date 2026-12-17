@@ -61,7 +61,7 @@ class V110QuoteSourceTest {
         desc: String = "",
         postDate: String = "20261210",
         link: String = "https://blog.naver.com/balni/1"
-    ) = BlogSnippet(title = title, description = desc, blogger = "테스터", postDate = postDate, link = link)
+    ) = BlogSnippet(title = title, description = desc, blogger = "청라대박부동산", postDate = postDate, link = link)
 
     /** 청라자이 84.97㎡ 최근 거래 10억 — 기준가 10억 */
     private fun trades() = mapOf(
@@ -135,11 +135,13 @@ class V110QuoteSourceTest {
         assertEquals(920_000_000L, alert.askingWon)
         assertEquals("https://blog.naver.com/real/920", alert.sourceUrl)
         assertEquals("2026.12.10", alert.sourceDate)
-        // 카드 출처 줄 — 작성일이 YYYY.MM.DD 로 보인다
-        assertEquals("출처 글 2026.12.10 작성", DealCardTexts.source(alert))
-        assertTrue(DealCardTexts.lines(alert).contains("출처 글 2026.12.10 작성"))
-        // 원문 주소가 없으면 출처 줄을 만들지 않는다(예전 캐시·급락 카드)
-        assertEquals("", DealCardTexts.source(alert.copy(sourceUrl = "")))
+        // 카드 출처 줄 — 작성 중개소 + 작성일이 YYYY.MM.DD 로 보인다 (v1.12: 중개소 이름이 앞에 붙는다)
+        assertEquals("청라대박부동산 작성 · 출처 글 2026.12.10 작성", DealCardTexts.source(alert))
+        assertTrue(DealCardTexts.lines(alert).contains("청라대박부동산 작성 · 출처 글 2026.12.10 작성"))
+        // 원문 주소도 중개소도 없으면 출처 줄을 만들지 않는다(예전 캐시·급락 카드)
+        assertEquals("", DealCardTexts.source(alert.copy(sourceUrl = "", agency = "")))
+        // 중개소만 있고 원문 주소가 없으면 중개소 이름만 보여 준다
+        assertEquals("청라대박부동산 작성", DealCardTexts.source(alert.copy(sourceUrl = "")))
     }
 
     @Test
@@ -158,8 +160,9 @@ class V110QuoteSourceTest {
     }
 
     @Test
-    fun `출처 없는 예전 캐시는 형식 6 으로 한 번 비운다`() {
-        assertEquals(6, AlertCachePolicy.FORMAT_CURRENT)
+    fun `출처 없는 예전 캐시는 형식 7 로 한 번 비운다`() {
+        assertEquals(7, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(6, 3))
         assertTrue(AlertCachePolicy.shouldPurge(5, 3))
         assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_CURRENT, 3))
         // 형식 5 캐시(출처 없음)는 남은 알림이 있으면 비운다

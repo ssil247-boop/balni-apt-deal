@@ -59,7 +59,7 @@ class DuplicateNameScanSimulationTest {
     )
 
     private fun snippet(title: String, desc: String) =
-        BlogSnippet(title = title, description = desc, blogger = "테스터", postDate = "20261210", link = "https://blog.naver.com/x/1")
+        BlogSnippet(title = title, description = desc, blogger = "청라대박부동산", postDate = "20261210", link = "https://blog.naver.com/x/1")
 
     /** 같은 이름 `두산` — 주안동은 3억대, 청라동은 10억대 */
     private val twoDongs = mapOf(

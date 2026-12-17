@@ -169,7 +169,7 @@ class TradeOnlyScanSimulationTest {
         // 카카오 응답을 그대로 파서에 넣어 만든 소스 (네트워크 없이 같은 경로)
         val kakaoJson = """
             {"documents":[
-              {"title":"<b>청라자이</b> 44평 급매","contents":"44평 6억 급매입니다. 최근 실거래 6억 1,000만원보다 낮습니다.","url":"https://blog.example.com/1","blogname":"인천부동산","datetime":"2026-12-10T09:00:00.000+09:00"},
+              {"title":"<b>청라자이</b> 44평 급매","contents":"44평 6억 급매입니다. 문의 주세요.","url":"https://blog.example.com/1","blogname":"청라대박부동산","datetime":"2026-12-10T09:00:00.000+09:00"},
               {"title":"청라자이 실거주 후기","contents":"역 5분이고 조용합니다. 주차 넉넉하고 관리 상태 좋아요.","url":"https://blog.example.com/2","blogname":"청라주민","datetime":"2026-12-09T09:00:00.000+09:00"}
             ],"meta":{"total_count":2}}
         """.trimIndent()

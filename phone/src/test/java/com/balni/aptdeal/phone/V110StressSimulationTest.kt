@@ -97,8 +97,8 @@ class V110StressSimulationTest {
                     posts.add(
                         BlogSnippet(
                             title = "$name 급매 ${manWon}만원",
-                            description = "문의 환영합니다. ${if (rnd.nextBoolean()) "층 좋고 올수리 완료." else ""}",
-                            blogger = "테스터",
+                            description = "문의 환영합니다. 3층 올수리 완료.",
+                            blogger = "청라대박부동산",
                             postDate = ymd(rnd.nextInt(30)),
                             link = "https://blog.naver.com/round$round/$i"
                         )

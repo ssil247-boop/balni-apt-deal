@@ -9,6 +9,7 @@ import com.balni.aptdeal.shared.calc.TradeWindow
 import com.balni.aptdeal.shared.link.DealLinks
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.Region
+import com.balni.aptdeal.shared.parse.AgencyListingFilter
 import com.balni.aptdeal.shared.parse.BlogSnippet
 import com.balni.aptdeal.shared.parse.KakaoSearchParser
 import com.balni.aptdeal.shared.parse.NaverBlogParser
@@ -137,33 +138,73 @@ class DealScanner(
 
         val quoteMode = blogs.available
         val quoteCandidates = ArrayList<DealCandidate>()
+        // v1.12 — 어떤 글이 왜 빠졌는지 결과줄에 한 줄로 알려 주기 위한 카운터
+        var agencyRejected = 0
+        var listRejected = 0
+        var strictRejected = 0
         if (quoteMode) {
             for (group in groups.take(maxGroups)) {
                 apiCalls++
-                // v1.7 — 같은 이름 다른 동네 단지의 글이 섞이지 않게 **동 이름**까지 붙여 검색한다
-                val snippets = blogs.blog(quoteQuery(group), 10)
                 val pyeong = group.areaInfo.pyeong.roundToInt()
+                var raw = blogs.blog(quoteQuery(group), 10)
                 // v1.10 — 최근 30일 이내 실제 매물 글만 호가 대상으로 본다
                 //   (오래된 글·"체감 유동성" 같은 칼럼·홍보글의 숫자를 호가로 읽지 않는다)
-                val listings = NaverBlogParser.listingSnippets(snippets, today)
+                var listings = NaverBlogParser.listingSnippets(raw, today)
+                // v1.12 — 작성자가 **공인중개사(중개소)** 이고 한 단지만 다룬 매매 글만 본다
+                var single = listings.filter { AgencyListingFilter.isSingleSalePost(it, group.aptName) }
+                if (single.isEmpty()) {
+                    // 첫 검색에 중개소 글이 없으면 `매매 공인중개사` 를 붙여 한 번 더 찾아본다
+                    apiCalls++
+                    val extra = blogs.blog(agencyQuery(group), 10)
+                    if (extra.isNotEmpty()) {
+                        raw = (raw + extra).distinctBy { it.link.ifBlank { it.title + "|" + it.blogger } }
+                        listings = NaverBlogParser.listingSnippets(raw, today)
+                        single = listings.filter { AgencyListingFilter.isSingleSalePost(it, group.aptName) }
+                    }
+                }
+                agencyRejected += listings.count { AgencyListingFilter.agencyOf(it) == null }
+                listRejected += listings.count {
+                    AgencyListingFilter.agencyOf(it) != null &&
+                        !AgencyListingFilter.isSingleSalePost(it, group.aptName)
+                }
                 // 이 평형을 말한 글의 호가만 쓴다 — 다른 평형 급매 글은 후보에서 뺀다
-                val priceSources = NaverBlogParser.priceSources(listings, group.excluUseAr, pyeong) ?: emptyList()
+                val priceSources = NaverBlogParser.priceSources(single, group.excluUseAr, pyeong) ?: emptyList()
                 val benchmark = DealAnalyzer.benchmark(group.records) ?: continue
                 if (benchmark.priceWon <= 0L) continue
                 // v1.7 → v1.8 — 기준가 대비 25% 이상 낮은 호가는 다른 단지·전세·오타로 보고 버린다.
                 //        (10억 단지에 3억 매물 → 호가에서 제외, 정상 3~24% 급매만 남긴다)
                 val sanePrices = priceSources.filter { isPlausibleAsking(it.priceWon, benchmark.priceWon) }
-                // 가장 낮은 호가 하나 — 그 금액을 적은 글을 출처로 삼는다
-                val best = sanePrices.minByOrNull { it.priceWon } ?: continue
-                val asked = best.priceWon
+                // v1.12 — 금액 문맥(매매/급매 vs 실거래/시세)을 확인한다.
+                //   10% 이상 급매는 2차 정밀 검증까지 통과해야 최종 후보가 된다.
+                val best = sanePrices.sortedBy { it.priceWon }.firstNotNullOfOrNull { source ->
+                    val pct = (benchmark.priceWon - source.priceWon).toDouble() /
+                        benchmark.priceWon.toDouble() * 100.0
+                    //   v1.12 — 급매·급급매가 붙은 글도 낙시성 글일 수 있어 equally 2차 정밀 검증을 받는다
+                    val strict = pct >= AgencyListingFilter.STRICT_DISCOUNT_PCT ||
+                        AgencyListingFilter.hasUrgentKeyword(source.snippet.text)
+                    val verdict = AgencyListingFilter.verifyPrice(
+                        snippet = source.snippet,
+                        aptName = group.aptName,
+                        excluUseAr = group.excluUseAr,
+                        pyeong = pyeong,
+                        askingWon = source.priceWon,
+                        strict = strict
+                    )
+                    if (!verdict.ok) {
+                        if (strict) strictRejected++
+                        null
+                    } else {
+                        source to verdict.agency
+                    }
+                } ?: continue
+                val asked = best.first.priceWon
                 val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
                 if (candidate.bargain.diffPct >= DealAnalyzer.MAX_ABNORMAL_DROP_PCT) continue
                 if (!candidate.bargain.isBargain) continue
 
                 var review = ""
                 var reviewDetail = ""
-                val sourceUrl = best.snippet.link
-                val sourceDate = sourceDateText(best.snippet.postDate)
+                val sourceUrl = best.first.snippet.link
                 var blogLink = sourceUrl.ifBlank { DealLinks.naverBlog(group.aptName, "급매", group.location) }
                 if (fetchReviews) {
                     apiCalls++
@@ -180,7 +221,8 @@ class DealScanner(
                         reviewDetail = reviewDetail,
                         blogLink = blogLink,
                         sourceUrl = sourceUrl,
-                        sourceDate = sourceDate
+                        sourceDate = sourceDateText(best.first.snippet.postDate),
+                        agency = best.second
                     )
                 )
                 if (quoteCandidates.size >= maxCandidates) break
@@ -212,7 +254,10 @@ class DealScanner(
             .map { withLocation(it, regions) }
         val alerts = merged.map { DealAlert.fromCandidate(it) }
         val needsQuoteKey = !quoteMode && !includeTradeDrops
-        val message = buildMessage(merged, groups.size, thresholdPct, quoteMode, dropRecentMonths, includeTradeDrops)
+        val note = agencyNote(agencyRejected, listRejected, strictRejected)
+        val message = buildMessage(
+            merged, groups.size, thresholdPct, quoteMode, dropRecentMonths, includeTradeDrops, note
+        )
         return ScanResult(
             candidates = merged,
             alerts = alerts,
@@ -247,6 +292,13 @@ class DealScanner(
     private fun sourceDateText(raw: String): String =
         NaverBlogParser.parsePostDate(raw)?.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")).orEmpty()
 
+    /**
+     * v1.12 — 첫 검색(‘법정동 단지명 급매’)에 중개소 글이 없을 때만 쓰는 **두 번째 검색어**
+     * `법정동 단지명 매매 공인중개사` — 중개소가 쓴 단일 매매 글을 더 잘 걸리게 한다.
+     */
+    private fun agencyQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
+        listOf(group.umdNm.trim(), group.aptName.trim(), "매매", "공인중개사").filter { it.isNotEmpty() }.joinToString(" ")
+
     /** 급매 글 검색어 — `법정동 단지명 급매` (동을 모르면 단지명만). (v1.7) */    private fun quoteQuery(group: com.balni.aptdeal.shared.calc.ComplexGroup): String =
         listOf(group.umdNm.trim(), group.aptName.trim(), "급매").filter { it.isNotEmpty() }.joinToString(" ")
 
@@ -280,21 +332,40 @@ class DealScanner(
         thresholdPct: Double,
         quoteMode: Boolean,
         recentMonths: Int,
-        dropsEnabled: Boolean
+        dropsEnabled: Boolean,
+        note: String = ""
     ): String {
         val quotes = candidates.count { it.mode == DealMode.QUOTE }
         val drops = candidates.count { it.mode == DealMode.TRADE_DROP }
+        val tail = if (note.isBlank()) "" else " · $note"
         return when {
             // v1.9 — 검색 키가 없으면 급매물 대신 키 입력 안내만 보여 준다
             !quoteMode && !dropsEnabled ->
                 "${DealScanner.QUOTE_KEY_GUIDE} · 단지 ${groupCount}곳 실거래가 확인"
-            quotes > 0 && drops > 0 -> "급매 후보 ${quotes}건 · 실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인"
-            quotes > 0 -> "급매 후보 ${quotes}건 · 단지 ${groupCount}곳 확인"
-            drops > 0 -> "실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인 (최근 ${recentMonths}개월 vs 직전 평균)"
+            quotes > 0 && drops > 0 -> "급매 후보 ${quotes}건 · 실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인$tail"
+            quotes > 0 -> "급매 후보 ${quotes}건 · 단지 ${groupCount}곳 확인$tail"
+            drops > 0 -> "실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인 (최근 ${recentMonths}개월 vs 직전 평균)$tail"
             groupCount == 0 -> "조건에 맞는 단지를 찾지 못했습니다 (지역·기간·평형을 넓혀 보세요)"
-            !quoteMode -> "단지 ${groupCount}곳을 확인했지만 직전 평균보다 ${pctText(thresholdPct)}% 이상 낮은 실거래가 없습니다"
+            !quoteMode -> "단지 ${groupCount}곳을 확인했지만 직전 평균보다 ${pctText(thresholdPct)}% 이상 낮은 실거래가 없습니다$tail"
+            // v1.12 — 중개소 글만 보다 보니 아예 글이 없는 경우를 따로 알려 준다
+            note.contains("중개소 글 아님") || note.contains("정밀검증") || note.contains("모음") ->
+                "단지 ${groupCount}곳을 확인했지만 공인중개사가 쓴 단일 매매 글이 없습니다$tail"
             else -> "단지 ${groupCount}곳을 확인했지만 기준(${pctText(thresholdPct)}%)보다 낮은 블로그·웹 급매물이 없습니다"
         }
+    }
+
+    /**
+     * v1.12 — 어떤 글이 왜 빠졌는지 한 줄로. 뺐 것이 없으면 빈 문자열.
+     *   · 중개소 글 아님 N건 — 작성자가 ㅇㅇ부동산·공인중개사가 아닌 글
+     *   · 실거래·목록 글 N건 — 과거 실거래가 정리·여러 단지 모음 글
+     *   · 10% 이상·급매 키워드 정밀검증 N건 — 10% 넘는 급매이거나 급매·급급매 낱말이 붙은 글인데 2차 검증을 통과하지 못한 글
+     */
+    private fun agencyNote(agencyRejected: Int, listRejected: Int, strictRejected: Int): String {
+        val parts = ArrayList<String>()
+        if (agencyRejected > 0) parts.add("중개소 글 아님 ${agencyRejected}건 제외")
+        if (listRejected > 0) parts.add("실거래·급매 모음 글 ${listRejected}건 제외")
+        if (strictRejected > 0) parts.add("10% 이상·급매 키워드 정밀검증 ${strictRejected}건 제외")
+        return parts.joinToString("·")
     }
 
     private fun pctText(pct: Double): String =

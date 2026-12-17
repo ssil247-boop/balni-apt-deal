@@ -143,6 +143,12 @@ data class DealCandidate(
     val sourceUrl: String = "",
     /** 그 글의 작성일 `YYYY.MM.DD` (v1.10) */
     val sourceDate: String = "",
+    /**
+     * 이 호가를 적은 **중개소 이름** — 예: `대박부동산` (v1.12).
+     * v1.12 부터는 공인중개사(중개소)가 쓴 단일 매매 글만 후보가 되므로 호가 후보에는 거의 항상 값이 있다.
+     * 실거래 급락 카드처럼 작성자가 없는 후보는 빈 문자열이다.
+     */
+    val agency: String = "",
     val recentTrades: List<TradeRecord> = emptyList(),
     /** 어떻게 찾았는지 — 호가 비교 / 실거래 급락 */
     val mode: DealMode = DealMode.QUOTE,
