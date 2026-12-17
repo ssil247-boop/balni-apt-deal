@@ -3,6 +3,7 @@ package com.balni.aptdeal.shared
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.AreaCalc
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,10 +61,17 @@ class AreaCalcTest {
     }
 
     @Test
-    fun `타입 묶음 키는 0_1제곱미터 단위`() {
-        assertEquals("59.9", AreaCalc.areaKey(59.92))
-        assertEquals("84.9", AreaCalc.areaKey(84.94))
-        assertEquals("85.0", AreaCalc.areaKey(84.99))
+    fun `타입 묶음 키는 1제곱미터 단위`() {
+        // v1.9 — 0.1㎡ 단위로 쪼개면 59.84·59.93 같은 같은 타입이 흩어져 표본이 부족했다
+        assertEquals("60", AreaCalc.areaKey(59.92))
+        assertEquals("60", AreaCalc.areaKey(59.84))
+        assertEquals("60", AreaCalc.areaKey(59.93))
+        assertEquals("85", AreaCalc.areaKey(84.94))
+        assertEquals("85", AreaCalc.areaKey(84.99))
+        assertEquals("85", AreaCalc.areaKey(84.97))
+        // 84㎡와 59㎡는 당연히 분리 유지
+        assertNotEquals(AreaCalc.areaKey(84.97), AreaCalc.areaKey(59.92))
+        assertEquals("0", AreaCalc.areaKey(0.0))
     }
 
     @Test

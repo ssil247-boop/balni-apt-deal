@@ -72,8 +72,11 @@ class ComplexNameSplitTest {
 
         val a = DealAnalyzer.benchmark(juanGroup.records)!!
         val b = DealAnalyzer.benchmark(cheongnaGroup.records)!!
-        assertEquals(310_000_000L, a.priceWon)     // 주안동 최근 거래 3억 1,000만원
-        assertEquals(1_040_000_000L, b.priceWon)   // 청라동 최근 거래 10억 4,000만원
+        // v1.9 — 최근 3개월 중위값이 마지막 거래가와 3% 넘게 벌어지면 중위값을 쓴다
+        //   주안동: 마지막 3억 1,000만원 vs 중위 3억 2,000만원 → 3.1% 벌어짐 → 중위값
+        assertEquals(320_000_000L, a.priceWon)
+        //   청라동: 마지막 10억 4,000만원 vs 중위 10억 7,000만원 → 2.8% → 실제 거래가 유지
+        assertEquals(1_040_000_000L, b.priceWon)
         assertEquals(2, a.sampleCount)
         assertEquals(2, b.sampleCount)
     }
@@ -84,10 +87,10 @@ class ComplexNameSplitTest {
         val juanGroup = groups.first { it.umdNm == "주안동" }
 
         val candidate = DealAnalyzer.candidate(juanGroup, 300_000_000L, 5.0)!!
-        // 3억원은 3억 1,000만원 대비 3.2% 낮음 — 10억 4,000만원 대비 71% 낮음이 아니다
-        assertEquals(310_000_000L, candidate.bargain.benchmark.priceWon)
-        assertEquals(10_000_000L, candidate.bargain.diffWon)
-        assertEquals(3.2, candidate.bargain.diffPct, 0.05)
+        // 3억원은 3억 2,000만원(최근 3개월 중위) 대비 6.25% 낮음 — 10억대 기준가와는 비교되지 않는다
+        assertEquals(320_000_000L, candidate.bargain.benchmark.priceWon)
+        assertEquals(20_000_000L, candidate.bargain.diffWon)
+        assertEquals(6.25, candidate.bargain.diffPct, 0.05)
         assertEquals("인천 미추홀구 주안동", candidate.location)
     }
 
@@ -114,7 +117,7 @@ class ComplexNameSplitTest {
         val old = record("두산", 59.94, 90_000, "2026-02-01", "청라동", "인천 서해구")
         val groups = DealAnalyzer.group(DealAnalyzer.withinWindow(juan + cheongna + old, window))
         assertEquals(2, groups.size)
-        assertEquals(310_000_000L, DealAnalyzer.benchmark(groups.first { it.umdNm == "주안동" }.records)!!.priceWon)
+        assertEquals(320_000_000L, DealAnalyzer.benchmark(groups.first { it.umdNm == "주안동" }.records)!!.priceWon)
         assertEquals(1_040_000_000L, DealAnalyzer.benchmark(groups.first { it.umdNm == "청라동" }.records)!!.priceWon)
     }
 }

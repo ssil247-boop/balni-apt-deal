@@ -511,6 +511,37 @@
                 android:text="실거래가 키 없음 · 네이버 없음 · 카카오 없음"
                 android:textColor="@color/text_dim"
                 android:textSize="11sp" />
+
+            <!-- v1.9 — 급매물은 블로그·웹 게시글(호가)에서만 찾는다 -->
+            <TextView
+                android:id="@+id/quoteKeyHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_update_banner"
+                android:paddingLeft="10dp"
+                android:paddingTop="8dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="8dp"
+                android:text="@string/hint_quote_key_required"
+                android:textColor="@color/primary_dark"
+                android:textSize="11sp" />
+
+            <Switch
+                android:id="@+id/switchTradeDrops"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/label_trade_drops"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/hint_trade_drops"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- 매물 직접 비교 -->

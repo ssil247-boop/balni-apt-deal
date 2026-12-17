@@ -90,8 +90,9 @@ class DuplicateNameScanSimulationTest {
         val juan = byLoc["인천 미추홀구 주안동"]!!
         assertEquals("두산", juan.aptName)
         assertEquals(290_000_000L, juan.askingWon)
-        assertEquals(310_000_000L, juan.baseWon)
-        assertEquals(6.5, juan.diffPct, 0.05)
+        // v1.9 — 최근 3개월 중위값(3억 2,000만원)이 마지막 거래가(3억 1,000만원)와 3% 넘게 벌어져 중위값을 쓴다
+        assertEquals(320_000_000L, juan.baseWon)
+        assertEquals(9.4, juan.diffPct, 0.05)
         assertEquals(DealMode.QUOTE, juan.mode)
 
         val cheongna = byLoc["인천 서해구 청라동"]!!
@@ -115,7 +116,7 @@ class DuplicateNameScanSimulationTest {
         // 청라동 쪽 3억은 70% 낙폭 → 다른 단지·전세·오타로 보고 버린다 (후보 없음)
         assertFalse(result.alerts.any { it.location == "인천 서해구 청라동" })
         val juan = result.alerts.first { it.location == "인천 미추홀구 주안동" }
-        assertEquals(310_000_000L, juan.baseWon)
+        assertEquals(320_000_000L, juan.baseWon)
     }
 
     @Test

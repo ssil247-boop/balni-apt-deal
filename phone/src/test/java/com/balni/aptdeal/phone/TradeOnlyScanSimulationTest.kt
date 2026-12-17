@@ -17,10 +17,13 @@ import org.junit.Test
 import java.time.LocalDate
 
 /**
- * v1.3 시뮬레이션 — **네이버·카카오 키가 하나도 없이 data.go.kr 실거래가 키만으로** 도는 스캔.
+ * v1.3 → **v1.9** — 검색 키가 하나도 없이 data.go.kr 실거래가 키만으로 도는 스캔.
  *
- *   실거래가 → 급락 탐지 → 후보 → 안경 알림 JSON → HUD(480x640)까지 한 줄로 이어진다.
- * 그리고 카카오 키만 있는 경우(호가 모드)도 같은 파이프라인으로 확인한다.
+ * v1.9 에서 바뀐 것: 예전에는 이 상황에서 [com.balni.aptdeal.shared.calc.DealDropDetector] 가
+ * 「최근 3개월 최저 실거래가 vs 직전 평균」을 자동으로 돌려 **급매 후보처럼** 띄웠다.
+ * 성실님 지적 — 「급매물소개라고 말은 하면서 낮은 실거래가 소개는 뭐야」.
+ * 이제 키가 없으면 후보를 **만들지 않고** 카카오 REST API 키 안내만 남긴다.
+ * 급락 카드는 `includeTradeDrops = true` 로 **직접 켰을 때만** 붙는다(기본 꺼짐).
  */
 class TradeOnlyScanSimulationTest {
 
@@ -71,32 +74,55 @@ class TradeOnlyScanSimulationTest {
     )
 
     @Test
-    fun `키 없이 실거래만으로 급락 후보를 찾고 안경 알림까지 만든다`() {
+    fun `키가 없으면 급락 후보 대신 카카오 키 안내만 남는다`() {
         val scanner = DealScanner(FakeTrades(chunraTrades()), EmptyBlogSource, today)
         val result = scanner.scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
 
         assertTrue(result.ok)
         assertFalse(result.quoteMode)                    // 검색 키 없음
+        assertTrue(result.needsQuoteKey)                  // 키 입력 안내 상태
+        assertTrue(result.candidates.isEmpty())
+        assertTrue(result.alerts.isEmpty())
         assertEquals(0, result.quoteCount)
-        assertEquals(1, result.dropCount)                // 145.32㎡ 만 급락
-        assertEquals(1, result.alerts.size)
-        val alert = result.alerts.first()
-        assertEquals("청라자이", alert.aptName)
-        assertEquals(DealMode.TRADE_DROP, alert.mode)
-        assertEquals(600_000_000L, alert.askingWon)
-        assertEquals(636_000_000L, alert.baseWon)        // 직전 평균 (63,200 + 64,000) / 2
-        assertTrue(alert.comparisonLine().contains("직전 평균"))
-        assertTrue(alert.badgeText().startsWith("실거래 급락"))
-        assertEquals("최근 3개월 최저 실거래", alert.priceLabel())
-        assertTrue(result.message.contains("실거래 급락 1건"))
+        assertEquals(0, result.dropCount)
+        assertTrue(result.message.contains(DealScanner.QUOTE_KEY_GUIDE))
+        assertTrue(result.message.contains("카카오 REST API 키"))
         // 호가 검색을 위해 네트워크를 부르지 않았다 — 실거래 6개월치만
         assertEquals(6, result.apiCalls)
     }
 
     @Test
+    fun `실거래 급락은 옵션을 켠 경우에만 급락 카드로 붙는다`() {
+        val result = DealScanner(
+            FakeTrades(chunraTrades()),
+            EmptyBlogSource,
+            today,
+            includeTradeDrops = true
+        ).scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
+
+        assertTrue(result.ok)
+        assertFalse(result.needsQuoteKey)             // 옵션을 켰으므로 안내를 띄우지 않는다
+        assertEquals(1, result.dropCount)             // 145.32㎡ 만 급락
+        assertEquals(1, result.alerts.size)
+        val alert = result.alerts.first()
+        assertEquals("청라자이", alert.aptName)
+        assertEquals(DealMode.TRADE_DROP, alert.mode)
+        assertEquals(600_000_000L, alert.askingWon)
+        assertEquals(636_000_000L, alert.baseWon)     // 직전 평균 (63,200 + 64,000) / 2
+        assertTrue(alert.comparisonLine().contains("직전 평균"))
+        assertTrue(alert.badgeText().startsWith("실거래 급락"))
+        assertEquals("최근 3개월 최저 실거래", alert.priceLabel())
+        assertTrue(result.message.contains("실거래 급락 1건"))
+    }
+
+    @Test
     fun `급락 후보가 안경 알림 JSON 을 거쳐 480x640 HUD 에 들어간다`() {
-        val alert = DealScanner(FakeTrades(chunraTrades()), EmptyBlogSource, today)
-            .scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
+        val alert = DealScanner(
+            FakeTrades(chunraTrades()),
+            EmptyBlogSource,
+            today,
+            includeTradeDrops = true
+        ).scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
 
         val decoded = DealCodec.decodeDeal(DealCodec.encodeDeal(alert))
         assertNotNull(decoded)
@@ -158,6 +184,7 @@ class TradeOnlyScanSimulationTest {
             .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
 
         assertTrue(result.quoteMode)
+        assertFalse(result.needsQuoteKey)
         assertTrue(result.quoteCount >= 1)
         val quote = result.alerts.firstOrNull { it.mode == DealMode.QUOTE }
         assertNotNull(quote)
@@ -171,8 +198,12 @@ class TradeOnlyScanSimulationTest {
 
     @Test
     fun `v1_5 급락 후보에는 서해구 청라동이 붙어 HUD·음성 안내까지 간다`() {
-        val alert = DealScanner(FakeTrades(chunraTrades()), EmptyBlogSource, today)
-            .scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
+        val alert = DealScanner(
+            FakeTrades(chunraTrades()),
+            EmptyBlogSource,
+            today,
+            includeTradeDrops = true
+        ).scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
         assertEquals("인천 서해구 청라동", alert.location)
 
         val decoded = DealCodec.decodeDeal(DealCodec.encodeDeal(alert))!!
@@ -200,7 +231,14 @@ class TradeOnlyScanSimulationTest {
         val regions = RegionCatalog.resolve(listOf("28260"))
         assertEquals(listOf("28275", "28290"), regions.map { it.lawdCd })
         val trades = FakeTrades(chunraTrades())   // 28290 데이터는 없음(빈 목록)
-        val result = DealScanner(trades, EmptyBlogSource, today).scan(regions, 6, AreaBand.ALL, 5.0)
+        // v1.9 — 기본값에서는 급매물이 없으므로 키 안내만 남는다
+        val quiet = DealScanner(trades, EmptyBlogSource, today).scan(regions, 6, AreaBand.ALL, 5.0)
+        assertTrue(quiet.ok)
+        assertTrue(quiet.alerts.isEmpty())
+        assertTrue(quiet.needsQuoteKey)
+        // 급락 옵션을 켜면 예전처럼 1건이 잡힌다
+        val result = DealScanner(trades, EmptyBlogSource, today, includeTradeDrops = true)
+            .scan(regions, 6, AreaBand.ALL, 5.0)
         assertTrue(result.ok)
         assertEquals(1, result.alerts.size)
     }

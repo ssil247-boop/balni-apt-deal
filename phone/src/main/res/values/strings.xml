@@ -24,8 +24,11 @@
     <string name="label_data_key">data.go.kr 서비스키 (Decoding) — 필수</string>
     <string name="label_naver_id">네이버 Client ID (선택)</string>
     <string name="label_naver_secret">네이버 Client Secret (선택)</string>
-    <string name="label_kakao_key">카카오 REST API 키 (선택)</string>
-    <string name="hint_keys_optional">네이버·카카오 키가 모두 비어 있어도 data.go.kr 키만으로 실거래 급락을 찾습니다. 키를 넣으면 매물 호가·실거주 후기까지 함께 봅니다.</string>
+    <string name="label_kakao_key">카카오 REST API 키 (급매물 검색에 필요 · 무료)</string>
+    <string name="hint_keys_optional">급매물은 블로그·웹 게시글의 호가로만 찾습니다. 네이버·카카오 검색 키가 없으면 급매 후보를 만들지 않고 안내만 합니다. (data.go.kr 키는 실거래가 조회용)</string>
+    <string name="hint_quote_key_required">블로그·웹 급매물 검색을 위해 카카오 REST API 키(무료)를 입력해 주세요 — 낮은 실거래가(이미 팔린 거래)는 급매물로 보여 주지 않습니다.</string>
+    <string name="label_trade_drops">실거래 급락도 함께 보기 (고급 · 기본 꺼짐)</string>
+    <string name="hint_trade_drops">켜면 급매물 뒤에 「최근 3개월 최저 실거래 vs 직전 평균」 카드가 함께 올라옵니다. 매물이 아니라 지난 거래이므로 기본은 꺼져 있습니다.</string>
     <string name="btn_save_keys">키 저장</string>
 
     <string name="label_complex_name">단지명</string>

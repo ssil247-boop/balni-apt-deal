@@ -462,7 +462,11 @@ class DealMonitorService : Service() {
         val thread = Thread {
             try {
                 val tradeSource = ScanSources.trades(prefs)
-                val scanner = DealScanner(tradeSource, ScanSources.blog(prefs))
+                val scanner = DealScanner(
+                    tradeSource,
+                    ScanSources.blog(prefs),
+                    includeTradeDrops = prefs.includeTradeDrops
+                )
                 val result = scanner.scan(
                     regions = regions,
                     periodMonths = prefs.periodMonths,

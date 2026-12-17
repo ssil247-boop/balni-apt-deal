@@ -71,6 +71,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var inputNaverSecret: EditText
     private lateinit var inputKakaoKey: EditText
     private lateinit var keyStatus: TextView
+    private lateinit var quoteKeyHint: TextView
+    private lateinit var switchTradeDrops: Switch
     private lateinit var inputComplex: EditText
     private lateinit var inputArea: EditText
     private lateinit var inputAsking: EditText
@@ -133,6 +135,8 @@ class MainActivity : AppCompatActivity() {
         inputNaverSecret = findViewById(R.id.inputNaverSecret)
         inputKakaoKey = findViewById(R.id.inputKakaoKey)
         keyStatus = findViewById(R.id.keyStatus)
+        quoteKeyHint = findViewById(R.id.quoteKeyHint)
+        switchTradeDrops = findViewById(R.id.switchTradeDrops)
         inputComplex = findViewById(R.id.inputComplex)
         inputArea = findViewById(R.id.inputArea)
         inputAsking = findViewById(R.id.inputAsking)
@@ -184,6 +188,7 @@ class MainActivity : AppCompatActivity() {
         inputNaverId.setText(prefs.naverId)
         inputNaverSecret.setText(prefs.naverSecret)
         inputKakaoKey.setText(prefs.kakaoKey)
+        switchTradeDrops.isChecked = prefs.includeTradeDrops
         switchVoice.isChecked = prefs.voiceControlEnabled
         switchAutoPush.isChecked = prefs.autoPushGlasses
         syncSidoChecks()
@@ -243,6 +248,12 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnPickRegions).setOnClickListener { showRegionDialog() }
         findViewById<Button>(R.id.btnSaveKeys).setOnClickListener { saveKeys() }
+        // v1.9 — 실거래 급락 카드는 기본으로 숨긴다. 켜면 저장된 급락 카드도 다시 보인다
+        switchTradeDrops.setOnCheckedChangeListener { _, checked ->
+            prefs.includeTradeDrops = checked
+            updateKeyStatus()
+            renderAlerts(prefs.lastAlerts)
+        }
         findViewById<Button>(R.id.btnCompare).setOnClickListener { runManualCompare() }
         findViewById<Button>(R.id.btnSupport).setOnClickListener {
             openUrl(prefs.supportUrl)
@@ -261,6 +272,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "먼저 data.go.kr 서비스키를 입력하세요", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            if (warnIfNoQuoteKey()) return@setOnClickListener
             DealMonitorService.scanNow(this)
             Toast.makeText(this, "지금 한 번 스캔합니다", Toast.LENGTH_SHORT).show()
         }
@@ -289,6 +301,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 if (prefs.dataKey.isBlank()) {
                     Toast.makeText(this@MainActivity, "공식 API 키를 먼저 저장하세요 (data.go.kr)", Toast.LENGTH_LONG).show()
+                }
+                if (warnIfNoQuoteKey()) {
+                    btnToggle.postDelayed({ refreshRunningState() }, 400)
+                    return@setOnClickListener
                 }
                 DealMonitorService.startScan(this@MainActivity)
                 Toast.makeText(this@MainActivity, "매물 찾기를 시작합니다", Toast.LENGTH_SHORT).show()
@@ -590,8 +606,32 @@ class MainActivity : AppCompatActivity() {
         val data = if (prefs.dataKey.isBlank()) "실거래가 키 없음" else "실거래가 키 저장됨"
         val naver = if (prefs.naverId.isBlank() || prefs.naverSecret.isBlank()) "네이버 없음" else "네이버 저장됨"
         val kakao = if (prefs.kakaoKey.isBlank()) "카카오 없음" else "카카오 저장됨"
-        val mode = if (prefs.hasQuoteKey) "호가+실거래 급락" else "실거래 급락만 (키 없이 동작)"
+        // v1.9 — 급매물은 블로그·웹 게시글(호가)에서만 찾는다
+        val mode = when {
+            prefs.hasQuoteKey && prefs.includeTradeDrops -> "블로그·웹 급매물 + 실거래 급락(옵션 켬)"
+            prefs.hasQuoteKey -> "블로그·웹 급매물만"
+            else -> "급매물 검색 키 없음 — 카카오 REST API 키(무료) 필요"
+        }
         keyStatus.text = "$data · $naver · $kakao → $mode"
+        quoteKeyHint.visibility = if (prefs.hasQuoteKey) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * v1.9 — 검색 키가 없으면 스캔을 돌려도 급매물이 나오지 않는다.
+     * 안내 창을 띄우고 true 를 돌려준다(스캔은 시작하지 않는다). 실거래 급락 옵션을 켠 경우에는 그대로 진행한다.
+     */
+    private fun warnIfNoQuoteKey(): Boolean {
+        if (prefs.hasQuoteKey || prefs.includeTradeDrops) return false
+        AlertDialog.Builder(this)
+            .setTitle("급매물 검색 키가 필요합니다")
+            .setMessage(
+                "${DealScanner.QUOTE_KEY_GUIDE}\n\n" +
+                    "카카오 REST API 키는 developers.kakao.com 에서 무료로 발급받아 아래 「API 키」 칸에 넣으면 됩니다.\n" +
+                    "낮은 실거래가(이미 팔린 거래)는 급매물로 보여 주지 않습니다."
+            )
+            .setPositiveButton("확인", null)
+            .show()
+        return true
     }
 
     /** 저장된 키로 검색 소스를 고른다 — 네이버 → 카카오 → (없으면) 실거래 급락 모드 */

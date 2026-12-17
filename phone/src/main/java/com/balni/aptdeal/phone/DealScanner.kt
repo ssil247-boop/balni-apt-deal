@@ -49,16 +49,18 @@ data class ScanResult(
     val apiCalls: Int,
     /** 호가 비교로 찾은 후보 수 (키가 있어야 1 이상) */
     val quoteCount: Int = 0,
-    /** 실거래 급락으로 찾은 후보 수 (키 없이도 1 이상) */
+    /** 실거래 급락으로 찾은 후보 수 — 옵션을 켠 경우에만 1 이상 (v1.9) */
     val dropCount: Int = 0,
     /** 호가 검색 키를 썼는가 */
     val quoteMode: Boolean = false,
     /** v1.6 — 직거래·비정상 이상치로 빼낸 건수 안내 (없으면 빈 문자열) */
-    val filterNote: String = ""
+    val filterNote: String = "",
+    /** v1.9 — 검색 키가 없어 급매물을 찾지 못했고 키 입력 안내를 띄운 상태 */
+    val needsQuoteKey: Boolean = false
 )
 
 /**
- * 급매 스캔 파이프라인.
+ * 급매 스캔 파이프라인. (v1.9 — **급매물은 블로그·웹 게시글의 호가로만 찾는다**)
  *
  * **호가 모드** (네이버 또는 카카오 검색 키가 있을 때)
  *  1) 고른 지역·기간의 실거래가를 모아 단지+타입으로 묶는다
@@ -66,13 +68,12 @@ data class ScanResult(
  *  3) "단지명 급매" 글에서 그 평형의 호가를 뽑아 기준 실거래가와 비교한다
  *  4) 기준(임계값)보다 낮으면 후보로 만들고, "실거주 후기" 글에서 한 줄 요약을 붙인다
  *
- * **실거래 급락 모드** (검색 키가 하나도 없을 때 — data.go.kr 실거래가 키만으로 동작)
- *  1) 같은 실거래가 묶음에서 최근 3개월 거래와 그 이전 기간 거래를 나눈다
- *  2) 직전 기간 **평균**보다 기준 비율 이상 낮은 단지·평형을 찾는다 ([DealDropDetector])
- *  3) 네이버부동산·호갱노노는 **단지명 검색 링크**만 붙인다(사이트를 긁지 않는다)
+ * **검색 키가 없을 때** — 급매 후보를 **만들지 않는다**. "최근 3개월 최저 실거래가"는 매물이 아니라
+ * 이미 팔린 거래이므로 급매물로 소개하면 안 된다(성실님 지적: "낮은 실거래가 소개는 뭐야").
+ * 실거래가만 확인하고 [QUOTE_KEY_GUIDE] 안내를 돌려준다.
  *
- * 두 모드가 함께 켜져 있으면(키가 있을 때) 호가 후보를 먼저, 같은 단지·타입의 급락 후보는
- * 중복을 빼고 뒤에 붙인다.
+ * **실거래 급락 모드** — `includeTradeDrops = true` 로 **직접 켰을 때만** 돈다(기본 꺼짐).
+ * 켜면 [DealDropDetector] 결과를 급매 후보 뒤에 `급락` 카드로 붙인다. 기본값에서는 절대 섞이지 않는다.
  *
  * 비공식 크롤링을 하지 않는다 — 블로그/이미지는 네이버·카카오 **공식 검색 API** 결과만 쓴다.
  */
@@ -83,8 +84,16 @@ class DealScanner(
     private val maxGroups: Int = 10,
     private val maxCandidates: Int = 5,
     /** 실거래 급락 모드에서 '최근'으로 볼 개월 수 */
-    private val dropRecentMonths: Int = DealDropDetector.DEFAULT_RECENT_MONTHS
+    private val dropRecentMonths: Int = DealDropDetector.DEFAULT_RECENT_MONTHS,
+    /** v1.9 — 실거래 급락 카드를 급매물에 섞을지. 기본 **false** (옵션을 켠 사람만) */
+    private val includeTradeDrops: Boolean = false
 ) {
+
+    companion object {
+        /** 검색 키가 없을 때 화면·상태줄에 그대로 보여 주는 안내 (v1.9) */
+        const val QUOTE_KEY_GUIDE =
+            "블로그·웹 급매물 검색을 위해 카카오 REST API 키(무료)를 입력해 주세요"
+    }
 
     fun scan(
         regions: List<Region>,
@@ -160,15 +169,19 @@ class DealScanner(
             }
         }
 
-        // 실거래 급락 — 키가 없으면 이것만, 키가 있으면 호가 후보 뒤에 붙인다
-        val dropFindings = DealDropDetector.detect(
-            records = inWindow,
-            window = window,
-            thresholdPct = thresholdPct,
-            band = band,
-            recentMonths = dropRecentMonths,
-            maxResults = maxCandidates
-        )
+        // 실거래 급락 — **옵션을 켰을 때만** 급매 후보 뒤에 붙인다 (기본 꺼짐·v1.9)
+        val dropFindings = if (includeTradeDrops) {
+            DealDropDetector.detect(
+                records = inWindow,
+                window = window,
+                thresholdPct = thresholdPct,
+                band = band,
+                recentMonths = dropRecentMonths,
+                maxResults = maxCandidates
+            )
+        } else {
+            emptyList()
+        }
         val takenKeys = quoteCandidates.map { candidateKey(it) }.toSet()
         val dropCandidates = dropFindings
             .filter { candidateKey(it.toCandidate()) !in takenKeys }
@@ -180,7 +193,8 @@ class DealScanner(
             .take(maxCandidates)
             .map { withLocation(it, regions) }
         val alerts = merged.map { DealAlert.fromCandidate(it) }
-        val message = buildMessage(merged, groups.size, thresholdPct, quoteMode, dropRecentMonths)
+        val needsQuoteKey = !quoteMode && !includeTradeDrops
+        val message = buildMessage(merged, groups.size, thresholdPct, quoteMode, dropRecentMonths, includeTradeDrops)
         return ScanResult(
             candidates = merged,
             alerts = alerts,
@@ -192,7 +206,8 @@ class DealScanner(
             quoteCount = merged.count { it.mode == DealMode.QUOTE },
             dropCount = merged.count { it.mode == DealMode.TRADE_DROP },
             quoteMode = quoteMode,
-            filterNote = filterNote
+            filterNote = filterNote,
+            needsQuoteKey = needsQuoteKey
         )
     }
 
@@ -243,17 +258,21 @@ class DealScanner(
         groupCount: Int,
         thresholdPct: Double,
         quoteMode: Boolean,
-        recentMonths: Int
+        recentMonths: Int,
+        dropsEnabled: Boolean
     ): String {
         val quotes = candidates.count { it.mode == DealMode.QUOTE }
         val drops = candidates.count { it.mode == DealMode.TRADE_DROP }
         return when {
+            // v1.9 — 검색 키가 없으면 급매물 대신 키 입력 안내만 보여 준다
+            !quoteMode && !dropsEnabled ->
+                "${DealScanner.QUOTE_KEY_GUIDE} · 단지 ${groupCount}곳 실거래가 확인"
             quotes > 0 && drops > 0 -> "급매 후보 ${quotes}건 · 실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인"
             quotes > 0 -> "급매 후보 ${quotes}건 · 단지 ${groupCount}곳 확인"
             drops > 0 -> "실거래 급락 ${drops}건 · 단지 ${groupCount}곳 확인 (최근 ${recentMonths}개월 vs 직전 평균)"
             groupCount == 0 -> "조건에 맞는 단지를 찾지 못했습니다 (지역·기간·평형을 넓혀 보세요)"
             !quoteMode -> "단지 ${groupCount}곳을 확인했지만 직전 평균보다 ${pctText(thresholdPct)}% 이상 낮은 실거래가 없습니다"
-            else -> "단지 ${groupCount}곳을 확인했지만 기준(${pctText(thresholdPct)}%)보다 낮은 매물이 없습니다"
+            else -> "단지 ${groupCount}곳을 확인했지만 기준(${pctText(thresholdPct)}%)보다 낮은 블로그·웹 급매물이 없습니다"
         }
     }
 

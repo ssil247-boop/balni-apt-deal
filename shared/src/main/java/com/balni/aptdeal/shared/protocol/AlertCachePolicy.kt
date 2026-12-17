@@ -1,9 +1,10 @@
 package com.balni.aptdeal.shared.protocol
 
 import com.balni.aptdeal.shared.calc.DealAnalyzer
+import com.balni.aptdeal.shared.calc.DealMode
 
 /**
- * 폰에 저장해 두는 **급매 후보 캐시**(`last_alerts`) 정리 규칙. (v1.6)
+ * 폰에 저장해 두는 **급매 후보 캐시**(`last_alerts`) 정리 규칙. (v1.6 → v1.9)
  *
  * 왜 필요한가 — v1.5 폰 앱 스크린샷에서 카드 맨 위 `인천 서해구 청라동` 배지가 보이지 않았다.
  * 원인은 v1.4 이하에서 저장된 캐시에 `"loc"` 키가 없어 디코드할 때 `location` 이 빈 문자열이 된 것이었다.
@@ -20,6 +21,10 @@ import com.balni.aptdeal.shared.calc.DealAnalyzer
  * v1.8 — 낙폭 상한을 40% → 25% 로 내리면서, v1.7 이하 캐시에는 25~39% 짜리 이상치 카드
  * ("10억 → 6억")가 남아 있다. 형식을 4 로 올려 첫 실행 때 통째로 비우고, 읽을 때도
  * 25% 이상 낙폭 알림은 화면으로 내보내지 않는다.
+ *
+ * v1.9 — **급매물은 블로그·웹 게시글의 호가로만 찾는다.** 검색 키 없이 만들어진 `실거래 급락` 카드는
+ * 이제 기본으로 만들지 않으므로, v1.8 이하 캐시에 남아 있는 급락 카드·잘못된 기준가 카드를
+ * 형식 **5** 로 올려 한 번에 비운다. 읽을 때도 [DealMode.TRADE_DROP] 알림은 옵션을 켠 경우에만 내보낸다.
  */
 object AlertCachePolicy {
 
@@ -35,27 +40,38 @@ object AlertCachePolicy {
     /** 낙폭 상한 25% 반영 — 25~39% 이상치 카드 정리. v1.8 */
     const val FORMAT_DROP_CAP_25 = 4
 
+    /** 급매물=호가 전용 — 검색 키 없이 만든 실거래 급락 카드 정리. v1.9 */
+    const val FORMAT_QUOTE_ONLY = 5
+
     /** 지금 앱이 쓰는 형식 */
-    const val FORMAT_CURRENT = FORMAT_DROP_CAP_25
+    const val FORMAT_CURRENT = FORMAT_QUOTE_ONLY
 
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보는 위치 구분·낙폭 기준(25%)이 달라 지웠습니다 — 「지금 한 번 스캔」으로 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보(실거래 급락·기준가 오류 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 블로그·웹 급매물을 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =
         alertCount > 0 && storedFormat < FORMAT_CURRENT
 
     /**
-     * 화면에 내보내도 되는 알림 — 위치가 비면 카드 맨 윗줄이 사라지고,
-     * 25% 이상 낙폭(이상치)은 v1.8 기준으로 다시 확인해도 나오면 안 된다.
+     * 화면에 내보내도 되는 알림.
+     *  · 위치가 비면 카드 맨 윗줄이 사라진다
+     *  · 25% 이상 낙폭(이상치)은 다시 확인해도 나오면 안 된다
+     *  · 실거래 급락 카드는 옵션을 켠 경우에만 보여 준다 (기본 꺼짐·v1.9)
      */
-    fun keeps(alert: DealAlert): Boolean =
-        alert.locationLine().isNotBlank() && alert.diffPct < DealAnalyzer.MAX_ABNORMAL_DROP_PCT
+    fun keeps(alert: DealAlert, allowTradeDrops: Boolean = false): Boolean {
+        if (alert.locationLine().isBlank()) return false
+        if (alert.diffPct >= DealAnalyzer.MAX_ABNORMAL_DROP_PCT) return false
+        if (alert.mode == DealMode.TRADE_DROP && !allowTradeDrops) return false
+        return true
+    }
 
-    /** 위치가 빈 알림·25% 이상 이상치를 걸러 낸 목록 */
-    fun sanitize(alerts: List<DealAlert>): List<DealAlert> = alerts.filter { keeps(it) }
+    /** 위치가 빈 알림·25% 이상 이상치·꺼진 급락 카드를 걸러 낸 목록 */
+    fun sanitize(alerts: List<DealAlert>, allowTradeDrops: Boolean = false): List<DealAlert> =
+        alerts.filter { keeps(it, allowTradeDrops) }
 
     /** 읽은 알림 중 버린 건수 — 저장값을 다시 쓸지 판단한다 */
-    fun droppedCount(alerts: List<DealAlert>): Int = alerts.count { !keeps(it) }
+    fun droppedCount(alerts: List<DealAlert>, allowTradeDrops: Boolean = false): Int =
+        alerts.count { !keeps(it, allowTradeDrops) }
 }

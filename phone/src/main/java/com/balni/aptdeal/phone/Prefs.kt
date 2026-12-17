@@ -88,9 +88,19 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_KAKAO_KEY, "") ?: ""
         set(value) = sp.edit().putString(KEY_KAKAO_KEY, value.trim()).apply()
 
-    /** 호가 검색 키가 하나라도 있는가 (없으면 실거래 급락 모드로 동작) */
+    /** 호가 검색 키가 하나라도 있는가 (없으면 급매물을 찾지 않고 키 입력 안내만 한다 — v1.9) */
     val hasQuoteKey: Boolean
         get() = (naverId.isNotBlank() && naverSecret.isNotBlank()) || kakaoKey.isNotBlank()
+
+    /**
+     * v1.9 — 실거래 급락 카드도 급매물에 함께 보여 줄지. **기본 꺼짐**.
+     *
+     * "최근 3개월 최저 실거래가"는 매물이 아니라 이미 팔린 거래라서 급매물로 소개하면 안 된다.
+     * 그래도 원하는 사람만 켤 수 있게 옵션으로 둔다(켜야만 급락 카드가 목록에 섞인다).
+     */
+    var includeTradeDrops: Boolean
+        get() = sp.getBoolean(KEY_INCLUDE_DROPS, false)
+        set(value) = sp.edit().putBoolean(KEY_INCLUDE_DROPS, value).apply()
 
     var lastScanAt: Long
         get() = sp.getLong(KEY_LAST_SCAN, 0L)
@@ -131,7 +141,7 @@ class Prefs(context: Context) {
                 val line = node as? String ?: return@mapNotNull null
                 DealCodec.decodeDeal(line)
             }
-            return AlertCachePolicy.sanitize(decoded)
+            return AlertCachePolicy.sanitize(decoded, allowTradeDrops = includeTradeDrops)
         }
         set(value) = sp.edit()
             .putString(KEY_LAST_ALERTS, value.joinToString(",", "[", "]") { MiniJson.quote(DealCodec.encodeDeal(it)) })
@@ -144,6 +154,7 @@ class Prefs(context: Context) {
      * v1.4 이하 캐시에는 위치(`loc`)가 없고, 직거래·이상치로 만들어진 가짜 급락 카드도 들어 있다.
      * v1.7 — v1.6 캐시도 알림 id 에 위치가 없고 동명이인 단지가 섞여 만들어졌으므로 함께 비운다.
      * v1.8 — v1.7 이하 캐시에 남은 25~39% 이상치 카드도 형식 4 로 올려 함께 비운다.
+     * v1.9 — 검색 키 없이 만든 "실거래 급락" 카드·잘못된 기준가 카드를 형식 5 로 올려 비운다.
      * 정리했으면 true — 화면에서 [AlertCachePolicy.PURGE_NOTICE] 를 보여 준다.
      */
     fun migrateAlertCache(): Boolean {
@@ -223,6 +234,7 @@ class Prefs(context: Context) {
         private const val KEY_NAVER_ID = "naver_client_id"
         private const val KEY_NAVER_SECRET = "naver_client_secret"
         private const val KEY_KAKAO_KEY = "kakao_rest_api_key"
+        private const val KEY_INCLUDE_DROPS = "include_trade_drops"   // v1.9 (기본 false)
         private const val KEY_LAST_SCAN = "last_scan_at"
         private const val KEY_LAST_STATUS = "last_status"
         private const val KEY_LAST_FILTER_NOTE = "last_filter_note"   // v1.6

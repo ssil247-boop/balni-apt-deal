@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.8 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.9 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.8 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_8.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_9.png
        downloads/balni-apt-deal/preview_phone_v1_4_manual.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
@@ -270,15 +270,15 @@ def build_phone_preview():
     d.text((cx, cy), "현재 1일 간격 (24시간)", font=f_small, fill=DIM)
     y += ch + 26
 
-    # 3) API 키 카드 (v1.3 — 카카오 키 추가)
-    ch = 700
+    # 3) API 키 카드 (v1.9 — 급매물은 블로그·웹 호가에서만)
+    ch = 1010
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "공식 API 키 (이 휴대폰에만 저장)", font=f_card_title, fill=TEXT)
     cy += 46
     for line in wrap_draw(
             d,
-            "네이버·카카오 키가 모두 비어 있어도 data.go.kr 키만으로 실거래 급락을 찾습니다.",
+            "급매물은 블로그·웹 게시글의 호가로만 찾습니다. 네이버·카카오 검색 키가 없으면 급매 후보를 만들지 않고 안내만 합니다. (data.go.kr 키는 실거래가 조회용)",
             font(SANS, 24), W - pad - 32 - cx):
         d.text((cx, cy), line, font=font(SANS, 24), fill=DIM)
         cy += 32
@@ -287,13 +287,36 @@ def build_phone_preview():
         ("data.go.kr 서비스키 (Decoding) — 필수", "••••••••••••••••••••••••"),
         ("네이버 Client ID (선택)", "••••••••••••••"),
         ("네이버 Client Secret (선택)", "••••••••••••••••"),
-        ("카카오 REST API 키 (선택)", "••••••••••••••••••••"),
+        ("카카오 REST API 키 (급매물 검색에 필요 · 무료)", "••••••••••••••••••••"),
     ):
         d.text((cx, cy), label, font=f_label, fill=DIM)
         cy += 34
         rounded(d, [cx, cy, W - pad - 32, cy + 76], radius=18, fill="#F9FAFB", outline=DIVIDER)
         d.text((cx + 20, cy + 20), value, font=f_input, fill=TEXT)
         cy += 92
+
+    # v1.9 — 키 상태줄 + 카카오 키 안내 배너 + 급락 옵션(기본 꺼짐)
+    d.text((cx, cy), "실거래가 키 저장됨 · 네이버 없음 · 카카오 없음 → 급매물 검색 키 없음 — 카카오 REST API 키(무료) 필요",
+           font=font(SANS, 22), fill=DIM)
+    cy += 44
+    banner = ("블로그·웹 급매물 검색을 위해 카카오 REST API 키(무료)를 입력해 주세요 — "
+              "낮은 실거래가(이미 팔린 거래)는 급매물로 보여 주지 않습니다.")
+    lines = wrap_draw(d, banner, font(SANS, 23), W - pad - 32 - cx - 28)
+    bh = 24 + len(lines) * 32
+    rounded(d, [cx, cy, W - pad - 32, cy + bh], radius=16, fill=TAG_LOW)
+    ly = cy + 12
+    for line in lines:
+        d.text((cx + 14, ly), line, font=font(SANS, 23), fill=PRIMARY_DARK)
+        ly += 32
+    cy += bh + 22
+    switch_row(d, cx, cy, W - pad - 32 - cx, "실거래 급락도 함께 보기 (고급 · 기본 꺼짐)", False, size=26)
+    cy += 58
+    for line in wrap_draw(
+            d,
+            "켜면 급매물 뒤에 「최근 3개월 최저 실거래 vs 직전 평균」 카드가 함께 올라옵니다. 매물이 아니라 지난 거래이므로 기본은 꺼져 있습니다.",
+            font(SANS, 22), W - pad - 32 - cx):
+        d.text((cx, cy), line, font=font(SANS, 22), fill=DIM)
+        cy += 30
     y += ch + 26
 
     # 4) 매물 직접 비교 카드
@@ -386,64 +409,51 @@ def build_phone_preview():
         d.text((ix, iy), line, font=font(SANS, 23), fill=DIM)
         iy += 32
 
-    # v1.3 — 호가·검색 키 없이 실거래만으로 찾은 급락 카드 (v1.5: 위치 배지)
+    # v1.9 — 검색 키가 없을 때의 화면: 낮은 실거래가를 급매물로 보여 주지 않는다
     cy += 600
-    rounded(d, [cx, cy, inner_x2, cy + 520], radius=20, fill="#F9FAFB", outline=DIVIDER)
-    iy = cy + 24
-    loc = "인천 서해구 청라동"
-    lw = d.textlength(loc, font=font(SANS, 26)) + 32
-    rounded(d, [ix, iy - 4, ix + lw, iy + 44], radius=12, fill="#EFF3F6", outline="#D8DEE6")
-    d.text((ix + 16, iy + 4), loc, font=font(SANS, 26), fill=PRIMARY_DARK)
-    iy += 56
-    d.text((ix, iy), "청라자이", font=font(SANS, 34), fill=TEXT)
-    badge = "실거래 급락 5.1%"
-    bw = d.textlength(badge, font=font(SANS, 26)) + 32
-    rounded(d, [inner_x2 - 26 - bw, iy - 4, inner_x2 - 26, iy + 44], radius=12, fill=TAG_LOW)
-    d.text((inner_x2 - 26 - bw + 16, iy + 4), badge, font=font(SANS, 26), fill=PRIMARY)
-    iy += 52
-    d.text((ix, iy), "59평형 · 145.32㎡ · 59평형(40평대 이상)", font=font(SANS, 26), fill=DIM)
-    iy += 46
-    d.text((ix, iy), "최근 3개월 최저 실거래 6억원", font=f_price, fill=TEXT)
-    iy += 62
-    d.text((ix, iy), "2026.09.28 직전 평균 6억 3,200만원 대비 3,200만원(5.1%) 낮음",
-           font=font(SANS, 26), fill=PRIMARY)
-    iy += 46
+    rounded(d, [cx, cy, inner_x2, cy + 320], radius=20, fill="#F9FAFB", outline=DIVIDER)
+    iy = cy + 28
     for line in wrap_draw(
             d,
-            "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)",
-            font(SANS, 26), inner_x2 - ix - 26):
-        d.text((ix, iy), line, font=font(SANS, 26), fill=DIM)
-        iy += 36
-    iy += 6
-    d.text((ix, iy), "최근 실거래: 2026.12.02 6억원 · 2026.11.11 6억 1,500만원",
-           font=font(SANS, 23), fill=DIM)
-    iy += 44
-    bw2 = (inner_x2 - ix - 24) / 2
-    for i, lab in enumerate(["네이버부동산", "호갱노노"]):
-        bx = ix + i * (bw2 + 12)
-        rounded(d, [bx, iy, bx + bw2, iy + 68], radius=18, fill=SURFACE, outline=PRIMARY, width=2)
-        tw = d.textlength(lab, font=font(SANS, 24))
-        d.text((bx + (bw2 - tw) / 2, iy + 20), lab, font=font(SANS, 24), fill=PRIMARY)
+            "블로그·웹 급매물 검색을 위해 카카오 REST API 키(무료)를 입력해 주세요",
+            font(SANS, 30), inner_x2 - ix - 26):
+        d.text((ix, iy), line, font=font(SANS, 30), fill=TEXT)
+        iy += 42
+    iy += 10
+    for line in wrap_draw(
+            d,
+            "단지 6곳 실거래가 확인 · 낮은 실거래가(이미 팔린 거래)는 급매물로 보여 주지 않습니다.",
+            font(SANS, 23), inner_x2 - ix - 26):
+        d.text((ix, iy), line, font=font(SANS, 23), fill=DIM)
+        iy += 32
+    iy += 12
+    for line in wrap_draw(
+            d,
+            "카카오 키는 developers.kakao.com 에서 무료로 발급받아 「API 키」 칸에 넣으면 됩니다.",
+            font(SANS, 23), inner_x2 - ix - 26):
+        d.text((ix, iy), line, font=font(SANS, 23), fill=PRIMARY)
+        iy += 32
     y += ch + 26
 
-    # 6-2) v1.8 — 비정상 급락 기준 25% 강화 설명 카드
-    ch = 780
+    # 6-2) v1.9 — 급매물=호가 전용 · 실거래가 정확도 수정 설명 카드
+    ch = 940
     card(y, ch)
     cy = y + 30
-    d.text((cx, cy), "v1.8 비정상 급락 기준 25% 강화", font=f_card_title, fill=TEXT)
+    d.text((cx, cy), "v1.9 급매물은 게시글 호가로만 · 실거래가 정확도 수정", font=f_card_title, fill=TEXT)
     cy += 54
     for line in wrap_draw(
             d,
-            "「실거래가 40%급락이 말이되니」 — 기준가 대비 25% 이상 낮은 거래·호가는 이상치로 보고 모두 제외합니다. 실제 아파트 급매 범위(3~24%)만 알립니다.",
+            "「급매물소개라고 말은 하면서 낮은 실거래가 소개는 뭐야」 / 「아직도 실거래가 틀려」 — 급매 후보는 블로그·웹 게시글의 호가에서만 만들고, 실거래가는 페이지·층·면적·이상치를 고쳐 다시 계산합니다.",
             font(SANS, 25), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
         cy += 34
     cy += 16
     rows = (
-        ("청라동 두산 24% 낮은 호가", "기준 10억 4,000만원 · 7억 9,040만원 — 24% 통과 (상한 안쪽)", "알림"),
-        ("청라동 두산 25% 낮은 호가", "기준 10억 4,000만원 · 7억 8,000만원 — 25%부터 제외", "제외"),
-        ("26% · 39% 낮은 호가", "10억대 단지에 6억대 호가 → 전세·오타·다른 단지로 제외", "제외"),
-        ("v1.7 캐시의 25~39% 카드", "캐시 형식 4로 올려 첫 실행 시 자동 정리", "정리"),
+        ("급매물은 호가만", "키 없이 만든 '최근 3개월 최저 실거래' 카드는 기본으로 만들지 않음", "제외"),
+        ("한 달 페이지 전부", "totalCount 만큼 최대 10페이지 — 잘린 거래 없이 기준가 계산", "수정"),
+        ("1층 · 상한 이상치", "2층 이상 정상 거래 우선 · 중위가보다 40% 이상 높은 거래도 제외", "수정"),
+        ("59.84 · 59.93㎡", "1㎡ 단위로 묶어 같은 타입 표본 합산 (84㎡·59㎡는 분리)", "수정"),
+        ("v1.8 이하 캐시", "형식 5로 올려 급락·기준가 오류 카드 첫 실행 시 자동 정리", "정리"),
     )
     for title, why, verdict in rows:
         rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
@@ -472,7 +482,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.8)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), "최신 버전 사용 중 (v1.9)", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -497,11 +507,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.8 (versionCode 9) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.9 (versionCode 10) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_8.png")
+    out = os.path.join(OUT, "preview_phone_v1_9.png")
     img.save(out)
     return out
 

@@ -29,8 +29,8 @@ class MolitTradeClient(
     private val transport: Transport = DefaultTransport,
     /** 페이지당 행 수 (API 최대 1000) */
     private val rowsPerPage: Int = 1000,
-    /** 한 달에 최대 몇 페이지까지 이어 받을지 */
-    private val maxPages: Int = 3
+    /** 한 달에 최대 몇 페이지까지 이어 받을지 — 1,000건 × 10 = 10,000건 (v1.9, v1.8 까지는 3페이지) */
+    private val maxPages: Int = ApiClients.MAX_RTMS_PAGES
 ) {
 
     /** 실거래가 API 두 종류 */

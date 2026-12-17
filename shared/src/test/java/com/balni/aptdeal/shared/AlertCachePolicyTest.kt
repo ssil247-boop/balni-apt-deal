@@ -30,8 +30,22 @@ class AlertCachePolicyTest {
         assertEquals(AlertCachePolicy.FORMAT_SPLIT_BY_DONG, 3)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_WITH_LOCATION, 2))
         // v1.8 — 낙폭 상한 25%: v1.7 이하 캐시(형식 3 포함)를 첫 실행 때 모두 비운다
-        assertEquals(4, AlertCachePolicy.FORMAT_CURRENT)
+        assertEquals(AlertCachePolicy.FORMAT_DROP_CAP_25, 4)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SPLIT_BY_DONG, 1))
+        // v1.9 — 급매물=호가 전용: v1.8 이하 캐시(형식 4, 키 없이 만든 급락 카드)도 한 번 더 비운다
+        assertEquals(5, AlertCachePolicy.FORMAT_CURRENT)
+        assertEquals(AlertCachePolicy.FORMAT_QUOTE_ONLY, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_DROP_CAP_25, 1))
+    }
+
+    @Test
+    fun `실거래 급락 카드는 옵션을 켜야 캐시에서도 내보낸다`() {
+        val drop = DealAlert.sampleDrop().copy(id = "d-opt", diffPct = 6.0)
+        assertFalse(AlertCachePolicy.keeps(drop))
+        assertTrue(AlertCachePolicy.keeps(drop, allowTradeDrops = true))
+        assertTrue(AlertCachePolicy.sanitize(listOf(drop)).isEmpty())
+        assertEquals(1, AlertCachePolicy.sanitize(listOf(drop), allowTradeDrops = true).size)
+        assertEquals(1, AlertCachePolicy.droppedCount(listOf(drop)))
     }
 
     @Test
@@ -39,11 +53,15 @@ class AlertCachePolicyTest {
         val drop24 = DealAlert.sampleDrop().copy(id = "d-24", diffPct = 24.0)
         val drop25 = DealAlert.sampleDrop().copy(id = "d-25", diffPct = 25.0)
         val drop39 = DealAlert.sampleDrop().copy(id = "d-39", diffPct = 39.0)
-        assertTrue(AlertCachePolicy.keeps(drop24))
-        assertFalse(AlertCachePolicy.keeps(drop25))
-        assertFalse(AlertCachePolicy.keeps(drop39))
-        assertEquals(listOf("d-24"), AlertCachePolicy.sanitize(listOf(drop24, drop25, drop39)).map { it.id })
-        assertEquals(2, AlertCachePolicy.droppedCount(listOf(drop24, drop25, drop39)))
+        // 급락 옵션을 켜도 25% 이상 낙폭은 보여 주지 않는다
+        assertTrue(AlertCachePolicy.keeps(drop24, allowTradeDrops = true))
+        assertFalse(AlertCachePolicy.keeps(drop25, allowTradeDrops = true))
+        assertFalse(AlertCachePolicy.keeps(drop39, allowTradeDrops = true))
+        assertEquals(
+            listOf("d-24"),
+            AlertCachePolicy.sanitize(listOf(drop24, drop25, drop39), allowTradeDrops = true).map { it.id }
+        )
+        assertEquals(2, AlertCachePolicy.droppedCount(listOf(drop24, drop25, drop39), allowTradeDrops = true))
     }
 
     @Test
@@ -70,9 +88,9 @@ class AlertCachePolicyTest {
 
     @Test
     fun `v1_6 형식 캐시 - 위치가 있으면 그대로 보여 준다`() {
-        val alert = DealAlert.sampleDrop()
+        val alert = DealAlert.sample()
         val decoded = DealCodec.decodeDeal(DealCodec.encodeDeal(alert))!!
-        assertEquals("인천 서해구 청라동", decoded.location)
+        assertEquals("인천 연수구 송도동", decoded.location)
         assertTrue(AlertCachePolicy.keeps(decoded))
         assertEquals(1, AlertCachePolicy.sanitize(listOf(decoded)).size)
     }
@@ -80,6 +98,6 @@ class AlertCachePolicyTest {
     @Test
     fun `안내 문구는 다시 스캔하도록 이끈다`() {
         assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("지금 한 번 스캔"))
-        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("위치"))
+        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("블로그·웹 급매물"))
     }
 }

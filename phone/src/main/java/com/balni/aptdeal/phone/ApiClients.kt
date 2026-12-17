@@ -76,44 +76,84 @@ object ApiClients {
             "&LAWD_CD=$lawdCd&DEAL_YMD=$dealYmd"
     }
 
-    /** 실거래가 한 달치 */
-    fun fetchRtmsMonth(serviceKey: String, lawdCd: String, dealYmd: String, pageNo: Int = 1): Result<RtmsPage> {
-        val httpsResult = requestText(rtmsUrl(serviceKey, lawdCd, dealYmd, pageNo, 1000, https = true))
-        val body = httpsResult.getOrNull()
-            ?: requestText(rtmsUrl(serviceKey, lawdCd, dealYmd, pageNo, 1000, https = false)).getOrNull()
-            ?: return Result.failure(httpsResult.exceptionOrNull() ?: IllegalStateException("응답 없음"))
-        return try {
-            Result.success(RtmsXmlParser.parse(body))
-        } catch (e: Exception) {
-            Result.failure(e)
+    /** 한 달에 이어 받을 최대 페이지 수 — 1,000건 × 10 = 10,000건 (v1.9) */
+    const val MAX_RTMS_PAGES = 10
+
+    /**
+     * 실거래가 한 달치 — **모든 페이지를 이어 받는다**. (v1.9)
+     *
+     * v1.8 까지는 `pageNo = 1` 만 읽어서, 한 달 거래가 1,000건을 넘는 구(예: 인천 서해구·경기 수지구)는
+     * 뒤 페이지가 통째로 잘렸다. 그러면 표본이 줄어 기준가가 흔들리고, 실제로 있는 정상 거래가
+     * "없는 거래"가 되어 급매 판정이 틀렸다. 이제 `totalCount` 를 보고 [MAX_RTMS_PAGES] 까지 이어 받는다.
+     *
+     * @param request 테스트용 HTTP 계층 — 기본은 실제 [requestText]
+     */
+    fun fetchRtmsMonth(
+        serviceKey: String,
+        lawdCd: String,
+        dealYmd: String,
+        pageNo: Int = 1,
+        maxPages: Int = MAX_RTMS_PAGES,
+        request: (String) -> Result<String> = { requestText(it) }
+    ): Result<RtmsPage> {
+        val records = ArrayList<TradeRecord>()
+        var first: RtmsPage? = null
+        var total = 0
+        var lastError: Exception? = null
+        var page = pageNo
+        var fetched = 0
+        while (fetched < maxPages) {
+            val https = request(rtmsUrl(serviceKey, lawdCd, dealYmd, page, 1000, https = true))
+            val body = https.getOrNull()
+                ?: request(rtmsUrl(serviceKey, lawdCd, dealYmd, page, 1000, https = false)).getOrNull()
+            if (body == null) {
+                lastError = Exception(https.exceptionOrNull()?.message ?: "응답 없음")
+                break
+            }
+            val parsed = try {
+                RtmsXmlParser.parse(body)
+            } catch (e: Exception) {
+                lastError = e
+                break
+            }
+            if (first == null) {
+                first = parsed
+                // 첫 페이지가 오류 응답이면 더 받을 필요가 없다
+                if (parsed.errorMessage() != null) return Result.success(parsed)
+            }
+            total = parsed.totalCount
+            records.addAll(parsed.records)
+            fetched++
+            // 남은 거래가 없거나, 받은 수가 totalCount 를 채웠으면 끝
+            if (parsed.records.isEmpty() || total <= records.size) break
+            page++
         }
+        val head = first
+        if (head == null) {
+            return Result.failure(lastError ?: IllegalStateException("응답 없음"))
+        }
+        return Result.success(head.copy(records = records, totalCount = maxOf(total, head.totalCount)))
     }
 
     /**
-     * 여러 달을 이어 받아 한 목록으로 — 총 건수(totalCount)를 보고 다음 페이지도 가져온다(최대 3페이지).
+     * 여러 달을 이어 받아 한 목록으로 — 달마다 [fetchRtmsMonth] 가 페이지를 모두 이어 받는다.
      */
     fun fetchRtmsRange(serviceKey: String, region: Region, dealYmds: List<String>): Result<List<TradeRecord>> {
         val records = ArrayList<TradeRecord>()
         var lastError: String? = null
         for (ym in dealYmds) {
-            var page = 1
-            while (page <= 3) {
-                val result = fetchRtmsMonth(serviceKey, region.lawdCd, ym, page)
-                val pageData = result.getOrNull()
-                if (pageData == null) {
-                    lastError = result.exceptionOrNull()?.message ?: "실거래가 응답 오류(${region.name} $ym)"
-                    break
-                }
-                val error = pageData.errorMessage()
-                if (error != null) {
-                    lastError = error
-                    break
-                }
-                records.addAll(pageData.records)
-                if (pageData.totalCount <= page * 1000 || pageData.records.isEmpty()) break
-                page++
+            val result = fetchRtmsMonth(serviceKey, region.lawdCd, ym)
+            val pageData = result.getOrNull()
+            if (pageData == null) {
+                lastError = result.exceptionOrNull()?.message ?: "실거래가 응답 오류(${region.name} $ym)"
+                continue
             }
-            if (lastError != null && records.isEmpty()) break
+            val error = pageData.errorMessage()
+            if (error != null) {
+                lastError = error
+                continue
+            }
+            records.addAll(pageData.records)
         }
         return if (records.isEmpty() && lastError != null) {
             Result.failure(IllegalStateException(lastError))

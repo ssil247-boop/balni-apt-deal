@@ -174,6 +174,28 @@ object DealAnalyzer {
     const val MAX_ABNORMAL_DROP_PCT: Double = 25.0
 
     /**
+     * **상한 이상치**로 보는 상승폭(%). (v1.9)
+     *
+     * 같은 단지·타입의 중위 거래가보다 이만큼(**40% 이상**) 높은 거래는 특수관계·오타·면적 오인 같은
+     * 비정상 거래로 보고 기준가·급락 판정에서 뺀다. v1.8 까지는 하한만 걸러서,
+     * 8억짜리 단지에 딸린 12억 거래 하나가 기준가를 12억으로 끌어올려 "정상 8억 호가가 30% 급매"로 보이게 했다.
+     * 경계 — 중위가의 139%까지는 남기고, 140%(40% 상승)부터 뺀다.
+     */
+    const val MAX_ABNORMAL_RISE_PCT: Double = 40.0
+
+    /** 기준가를 최근 몇 개월 중위값과 맞춰 볼지 — 네이버부동산 최근 실거래 범위와 같게 (v1.9) */
+    const val BENCHMARK_RECENT_MONTHS: Int = 3
+
+    /**
+     * 최근 3개월 중위값과 마지막 거래가가 이만큼(%) 안이면 **마지막 실제 거래가**를 기준가로 쓴다. (v1.9)
+     *
+     * 중위값은 한 건짜리 이상 거래를 막아 주지만, 실제로 없던 금액을 "실거래"라고 보여 주면
+     * 네이버부동산 최근 실거래와 어긋난다. 그래서 마지막 정상 거래가가 중위값에서 3% 안쪽이면
+     * 실제 거래 금액·날짜를 그대로 기준가로 보여 주고, 3%를 넘게 벌어지면 중위값을 쓴다.
+     */
+    const val BENCHMARK_MEDIAN_TOLERANCE_PCT: Double = 3.0
+
+    /**
      * 해제 거래·직거래·면적 0·금액 0 은 기준가 계산에서 뺀다.
      *
      * v1.6 부터 **직거래**(`dealingGbn == "직거래"`)도 뺀다 — 친족·특수관계 거래가 대부분이라
@@ -185,25 +207,42 @@ object DealAnalyzer {
         }
 
     /**
-     * 단지·타입 묶음 안에서 **중위 거래가보다 25% 이상 낮은 단일 이상치**를 뺀다. (v1.6 → v1.8 25%)
+     * 단지·타입 묶음 안에서 **양쪽 이상치**를 뺀다. (v1.6 → v1.9)
      *
-     * 직거래 표기가 없는 공유지분·경매성 거래까지 막기 위한 방어선이다.
+     *  · 하한 — 중위 거래가보다 25% 이상 낮은 거래(공유지분·경매성·전세·오타)
+     *  · 상한 — 중위 거래가보다 40% 이상 높은 거래(특수관계·면적 오인·오타)  ← v1.9 추가
+     *
+     * 직거래 표기가 없는 공유지분·특수관계 거래까지 막기 위한 방어선이다.
      * 표본이 1건이면 중위값이 기준이 될 수 없으므로 그대로 둔다.
-     * 경계 — 중위가의 76%인 24% 낙폭은 남기고, 75% 이하(25% 낙폭)부터 뺀다.
+     * 표본이 2건이면 **낮은 쪽만** 본다(두 값의 중간이 중위값이라 상한 규칙을 적용하면 둘 다 빠진다).
+     * 상한 이상치는 표본이 3건 이상일 때부터 적용한다.
+     * 경계 — 하한은 중위가의 75% 이하부터 빼고, 상한은 140%(40% 높음)부터 뺀다.
      */
     fun withoutAbnormalOutliers(records: List<TradeRecord>): List<TradeRecord> {
         if (records.size < 2) return records
-        val prices = records.map { it.dealAmountWon }.sorted()
-        val median = if (prices.size % 2 == 1) {
+        val median = medianOf(records.map { it.dealAmountWon })
+        if (median <= 0L) return records
+        val dropUpper = records.size >= 3
+        // 금액×100 과 중위가×비율을 정수로 비교해 경계 반올림 오차를 없앤다
+        return records.filter {
+            val amount = it.dealAmountWon
+            val notLow = amount * 100 > median * (100.0 - MAX_ABNORMAL_DROP_PCT).toLong()
+            val notHigh = !dropUpper || amount * 100 < median * (100.0 + MAX_ABNORMAL_RISE_PCT).toLong()
+            notLow && notHigh
+        }
+    }
+
+    /** 중위값 — 거래가 홀수면 가운데 값, 짝수면 두 값의 평균. */
+    fun medianOf(values: List<Long>): Long {
+        if (values.isEmpty()) return 0L
+        val prices = values.sorted()
+        return if (prices.size % 2 == 1) {
             prices[prices.size / 2]
         } else {
             (prices[prices.size / 2 - 1] + prices[prices.size / 2]) / 2
         }
-        if (median <= 0L) return records
-        val floor = (median * (100.0 - MAX_ABNORMAL_DROP_PCT) / 100.0).toLong()
-        // 25% 이상 낙폭(금액 <= 중위가의 75%)은 제외 — 24% 경계는 남긴다
-        return records.filter { it.dealAmountWon > floor }
     }
+
 
     /** 필터로 뺀 건수 — 화면에 `직거래 3건·이상치 1건 제외` 로 알려 주기 위한 값 (v1.6) */
     data class FilterStats(val directDeals: Int = 0, val outliers: Int = 0) {
@@ -273,24 +312,37 @@ object DealAnalyzer {
     }
 
     /**
-     * 기준 실거래가: 같은 단지·타입의 **가장 최근 거래 1건**의 금액과 날짜.
-     * 참고용으로 기간 내 중위 거래가를 함께 계산한다(거래가 홀수면 가운데 값, 짝수면 두 값의 평균).
+     * 기준 실거래가 — 같은 단지·타입의 **정상 중개거래**로 만든 시세 기준. (v1.9)
+     *
+     * ① **2층 이상 정상 거래를 우선**한다. 1층·저층 한 건이 기준가를 끌어내리는 것을 막기 위해서다
+     *    (2층 이상이 하나도 없으면 1층 거래를 그대로 쓴다).
+     * ② 그중 **최근 [BENCHMARK_RECENT_MONTHS]개월 중위값**을 본다. 동떨어진 한 건(호가·급매·특수거래)에
+     *    휘둘리지 않게 하기 위해서다. 마지막 정상 거래가가 그 중위값 ±3% 안이면 **실제 거래 금액**을 그대로 쓰고,
+     *    3% 를 넘게 벗어나면 중위값을 쓴다(실제로 있지 않은 금액을 "실거래"라고 보여 주지 않기 위해).
+     * ③ 날짜는 언제나 **마지막 정상 거래일**이다 — "언제 기준의 시세인지"를 카드에 보여 준다.
      */
     fun benchmark(records: List<TradeRecord>): Benchmark? {
         val list = withoutAbnormalOutliers(usable(records))
         if (list.isEmpty()) return null
-        val latest = list.sortedWith(compareByDescending<TradeRecord> { it.dealDate }.thenByDescending { it.dealAmountWon }).first()
-        val prices = list.map { it.dealAmountWon }.sorted()
-        val median = if (prices.size % 2 == 1) {
-            prices[prices.size / 2]
-        } else {
-            (prices[prices.size / 2 - 1] + prices[prices.size / 2]) / 2
-        }
+        // ① 2층 이상 정상 거래 우선 — 층 정보가 없거나 모두 1층이면 전체를 쓴다
+        val upperFloors = list.filter { it.floor >= 2 }
+        val base = if (upperFloors.isNotEmpty()) upperFloors else list
+        val latest = base.sortedWith(
+            compareByDescending<TradeRecord> { it.dealDate }.thenByDescending { it.dealAmountWon }
+        ).first()
+        // ② 최근 3개월 중위값 — 마지막 거래일에서 3개월 전까지
+        val recentStart = latest.dealDate.minusMonths(BENCHMARK_RECENT_MONTHS.toLong())
+        val recent = base.filter { !it.dealDate.isBefore(recentStart) }
+        val recentMedian = medianOf(recent.ifEmpty { listOf(latest) }.map { it.dealAmountWon })
+        val useLatest = recentMedian <= 0L ||
+            Math.abs(latest.dealAmountWon - recentMedian) * 100L <=
+            (recentMedian * BENCHMARK_MEDIAN_TOLERANCE_PCT).toLong()
+        val price = if (useLatest) latest.dealAmountWon else recentMedian
         return Benchmark(
-            priceWon = latest.dealAmountWon,
+            priceWon = price,
             date = latest.dealDate,
-            sampleCount = list.size,
-            medianWon = median
+            sampleCount = base.size,
+            medianWon = medianOf(list.map { it.dealAmountWon })
         )
     }
 

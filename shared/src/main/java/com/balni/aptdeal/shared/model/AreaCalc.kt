@@ -56,10 +56,16 @@ object AreaCalc {
         else rounded.toString().trimEnd('0').trimEnd('.')
     }
 
-    /** 같은 단지·같은 타입을 묶는 키 — 전용면적 0.1㎡ 단위 반올림 */
+    /**
+     * 같은 단지·같은 타입을 묶는 키 — 전용면적 **1㎡ 단위** 반올림. (v1.9)
+     *
+     * 0.1㎡ 단위로 묶으면 `59.84㎡` 와 `59.93㎡`(같은 24~25평형)가 "59.8"·"59.9" 로 쪼개져
+     * 한 달에 한두 건씩만 있는 표본이 2~3건으로 흩어지고, 기준 실거래가가 그 한 건에 끌려갔다.
+     * 1㎡ 로 묶으면 같은 전용면적 타입이 정상 합산되고, 84㎡와 59㎡처럼 실제로 다른 타입은 그대로 분리된다.
+     */
     fun areaKey(excluUseAr: Double): String {
-        val tenth = (excluUseAr * 10).roundToInt()
-        return "${tenth / 10}.${tenth % 10}"
+        if (excluUseAr <= 0.0) return "0"
+        return Math.round(excluUseAr).toString()
     }
 
     fun info(excluUseAr: Double): AreaInfo = AreaInfo(

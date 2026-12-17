@@ -84,8 +84,13 @@ class DirectDealScanSimulationTest {
 
     @Test
     fun `스크린샷의 91퍼센트 87퍼센트 후보는 사라지고 정상 급락만 알린다`() {
-        val result = DealScanner(FakeTrades(screenshotData), FakeBlogs(), today)
-            .scan(listOf(seohae), periodMonths = 6, band = AreaBand.ALL, thresholdPct = 5.0)
+        // v1.9 — 실거래 급락 카드는 옵션을 직접 켰을 때만 나온다
+        val result = DealScanner(
+            FakeTrades(screenshotData),
+            FakeBlogs(),
+            today,
+            includeTradeDrops = true
+        ).scan(listOf(seohae), periodMonths = 6, band = AreaBand.ALL, thresholdPct = 5.0)
 
         assertTrue(result.ok)
         assertEquals(1, result.alerts.size)
@@ -103,8 +108,12 @@ class DirectDealScanSimulationTest {
 
     @Test
     fun `남은 후보에는 시·구·동이 붙고 카드·JSON·검색링크까지 이어진다`() {
-        val alert = DealScanner(FakeTrades(screenshotData), FakeBlogs(), today)
-            .scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
+        val alert = DealScanner(
+            FakeTrades(screenshotData),
+            FakeBlogs(),
+            today,
+            includeTradeDrops = true
+        ).scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
 
         // 카드 맨 윗줄 · 안경 HUD 위치줄 · TTS
         assertEquals("인천 서해구 청라동", alert.location)
@@ -131,7 +140,7 @@ class DirectDealScanSimulationTest {
     }
 
     @Test
-    fun `거래가 모두 직거래면 결과가 비고 안내 문구만 남는다`() {
+    fun `직거래만 남으면 후보가 없고 직거래 제외 건수만 남는다`() {
         val data = mapOf(
             "28275:202608" to listOf(record("두산", 59.94, 98_000, "2026-08-12")),
             "28275:202609" to listOf(record("두산", 59.94, 98_714, "2026-09-05")),
@@ -140,7 +149,9 @@ class DirectDealScanSimulationTest {
         val result = DealScanner(FakeTrades(data), FakeBlogs(), today).scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
         assertTrue(result.ok)
         assertTrue(result.alerts.isEmpty())
-        assertTrue(result.message.contains("없습니다"))
+        // v1.9 — 검색 키가 없으면 호가 글을 읽을 수 없어 후보 대신 키 안내만 남긴다
+        assertTrue(result.needsQuoteKey)
+        assertTrue(result.message.contains(DealScanner.QUOTE_KEY_GUIDE))
         assertEquals("직거래 1건 제외", result.filterNote)
     }
 
