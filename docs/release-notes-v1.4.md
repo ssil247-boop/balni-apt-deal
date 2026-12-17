@@ -50,6 +50,7 @@ VERSION_NAME=1.4
 - 폰 상태줄: `매물 찾는 중 · 1일 간격` / `7일 간격` / `N일 간격` / `수동 스캔`
 - 안경 HUD 상태줄: `1일 스캔` / `7일 스캔` / `N일 스캔` / `수동 스캔`
 - 전경 알림 문구, `매물 찾기 시작` 안내, 간격 변경 안내도 같은 규칙을 씁니다.
+- 하루 이상 간격에서는 「마지막 스캔」 시각이 오늘 스캔이면 `HH:mm`, 다른 날이면 `MM-dd HH:mm` 로 표시됩니다(예전엔 시각만 보여 며칠 전인지 알 수 없었습니다).
 
 ## v1.3 기능 (포함)
 - **검색 키 없이 실거래 급락 자동 탐지** — 최근 3개월 최저 실거래 vs 직전 기간 평균(표본 2건 이상), 기준 3·5·7·10%
@@ -82,6 +83,6 @@ VERSION_NAME=1.4
 
 ## SHA-256
 ```
-642809bae7d3781882736d640b43b282661c9acf32364f8e227be13a870481f1  balni-apt-deal-phone-debug.apk
-0560057e7c8c3122ebd4e441c22e4b06a8de8414f93e7939aa2089113fbcfcb3  balni-apt-deal-glasses-debug.apk
+86e77c3a9faf2fb9f81fbf0ed2d30f9a925cfa214af78e0c6d58c5653c81ce4e  balni-apt-deal-phone-debug.apk
+45c6e28203e35b24393772578acbc62b73127c9c0dbac5f684c5b7c2aa7e84fe  balni-apt-deal-glasses-debug.apk
 ```

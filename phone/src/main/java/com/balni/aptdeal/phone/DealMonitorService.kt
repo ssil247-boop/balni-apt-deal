@@ -817,10 +817,23 @@ class DealMonitorService : Service() {
         val glasses = state.glassesLabel
         val scan = state.scanLabel(prefs.intervalDays)
         val last = if (prefs.lastScanAt > 0 && state.scanActive) {
-            " · 마지막 " + SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(prefs.lastScanAt))
+            " · 마지막 " + lastScanLabel(prefs.lastScanAt)
         } else ""
         val msg = lastMessage.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
         return "$glasses · $scan$last$msg"
+    }
+
+    /**
+     * v1.4 — 스캔 간격이 하루 이상이라 "마지막 09:15" 만으로는 언제였는지 알 수 없다.
+     * 오늘 스캔이면 `HH:mm`, 다른 날이면 `MM-dd HH:mm` 로 보여 준다.
+     */
+    private fun lastScanLabel(atMs: Long): String {
+        val now = java.util.Calendar.getInstance()
+        val then = java.util.Calendar.getInstance().apply { timeInMillis = atMs }
+        val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+            now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+        val pattern = if (sameDay) "HH:mm" else "MM-dd HH:mm"
+        return SimpleDateFormat(pattern, Locale.KOREA).format(Date(atMs))
     }
 
     private fun buildNotification(text: String = notificationText()): Notification {
