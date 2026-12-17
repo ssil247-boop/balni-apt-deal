@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""
+Balni 부동산 급매 v1.0 — 예상화면 미리보기 렌더러.
+
+안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
+  · downloads/balni-apt-deal/hud_480_summary.json
+  · downloads/balni-apt-deal/hud_480_detail.json
+폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
+
+사용법: python3 tools/render_preview.py
+결과:  downloads/balni-apt-deal/preview_phone_v1.png
+       downloads/balni-apt-deal/preview_glasses_hud_v1.png
+"""
+import json
+import os
+from PIL import Image, ImageDraw, ImageFont
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = "/workspace/downloads/balni-apt-deal"
+SANS = "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf"
+MONO = "/usr/share/fonts/pickle-hwp/NotoSansMonoCJKkr-Regular.ttf"
+
+# 앱 리소스와 같은 색
+BG = "#F7F8FA"
+SURFACE = "#FFFFFF"
+PRIMARY = "#0B7A3B"
+PRIMARY_DARK = "#075C2C"
+STOP = "#C62828"
+TEXT = "#1B1D21"
+DIM = "#6B7280"
+DIVIDER = "#E5E7EB"
+CHIP_BG = "#F1F3F5"
+TAG_LOW = "#E7F6EE"
+HUD = {"BRIGHT": "#00FF66", "NORMAL": "#00CC52", "DIM": "#007A33"}
+
+
+def font(path, size):
+    return ImageFont.truetype(path, size)
+
+
+def rounded(draw, xy, radius, fill=None, outline=None, width=1):
+    draw.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width)
+
+
+def wrap_draw(draw, text, fnt, max_w):
+    words = text.split(" ")
+    lines, cur = [], ""
+    for w in words:
+        cand = (cur + " " + w).strip()
+        if draw.textlength(cand, font=fnt) <= max_w or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+# ─────────────────────────────── 안경 HUD ───────────────────────────────
+
+def render_hud(frame_path, scale=2):
+    with open(frame_path, encoding="utf-8") as f:
+        frame = json.load(f)
+    w, h = frame["width"] * scale, frame["height"] * scale
+    img = Image.new("RGB", (w, h), "#000000")
+    d = ImageDraw.Draw(img)
+    for r in frame.get("rules", []):
+        d.line([r["x1"] * scale, r["y1"] * scale, r["x2"] * scale, r["y2"] * scale],
+               fill=HUD[r["shade"]], width=max(1, int(scale * 0.7)))
+    for b in frame.get("boxes", []):
+        rounded(d, [b["x"] * scale, b["y"] * scale,
+                    (b["x"] + b["w"]) * scale, (b["y"] + b["h"]) * scale],
+                radius=int(8 * scale), outline=HUD[b["shade"]], width=max(1, int(scale * 0.8)))
+    for t in frame["texts"]:
+        size = max(8, int(round(t["size"] * scale)))
+        fnt = font(MONO, size)
+        x, y = t["x"] * scale, t["baseline"] * scale
+        anchor = {"LEFT": "ls", "CENTER": "ms", "RIGHT": "rs"}[t["align"]]
+        kw = {}
+        if t["bold"]:
+            kw["stroke_width"] = max(1, int(scale * 0.5))
+            kw["stroke_fill"] = HUD[t["shade"]]
+        d.text((x, y), t["text"], font=fnt, fill=HUD[t["shade"]], anchor=anchor, **kw)
+    return img
+
+
+def build_glasses_preview():
+    summary = render_hud(os.path.join(OUT, "hud_480_summary.json"))
+    detail = render_hud(os.path.join(OUT, "hud_480_detail.json"))
+    pad, caption_h, gap = 40, 74, 40
+    W = pad * 2 + summary.width + gap + detail.width
+    H = pad + caption_h + summary.height + pad + 46
+    img = Image.new("RGB", (W, H), "#101214")
+    d = ImageDraw.Draw(img)
+    cap = font(SANS, 26)
+    sub = font(SANS, 19)
+    dim = "#9AA3AE"
+    d.text((pad, 26), "Rokid AI Glasses HUD · 480×480 (실제 렌더 배율 ×2)", font=cap, fill="#FFFFFF")
+    d.text((pad, 58), "왼쪽: 급매 알림 요약 (한 번 탭 = 다음 알림)   ·   오른쪽: 길게 눌러 상세 (거래 이력·실거주 후기)",
+           font=sub, fill=dim)
+    top = pad + caption_h
+    img.paste(summary, (pad, top))
+    img.paste(detail, (pad + summary.width + gap, top))
+    # 안경 도파관 느낌의 테두리
+    for x in (pad, pad + summary.width + gap):
+        d.rectangle([x - 2, top - 2, x + summary.width + 1, top + summary.height + 1], outline="#2A2F35")
+    d.text((pad, top + summary.height + 14),
+           "상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내",
+           font=sub, fill=dim)
+    out = os.path.join(OUT, "preview_glasses_hud_v1.png")
+    img.save(out)
+    return out
+
+
+# ─────────────────────────────── 폰 화면 ───────────────────────────────
+
+def chip(d, x, y, w, h, label, on, fnt):
+    if on:
+        rounded(d, [x, y, x + w, y + h], radius=h // 2, fill=PRIMARY)
+        color = "#FFFFFF"
+    else:
+        rounded(d, [x, y, x + w, y + h], radius=h // 2, fill=CHIP_BG, outline=DIVIDER)
+        color = TEXT
+    tw = d.textlength(label, font=fnt)
+    d.text((x + (w - tw) / 2, y + (h - fnt.size) / 2 - 2), label, font=fnt, fill=color)
+
+
+def chip_row(d, x, y, w, labels, on_index, h=84, gap=12):
+    fnt = font(SANS, 30)
+    n = len(labels)
+    cw = (w - gap * (n - 1)) / n
+    for i, label in enumerate(labels):
+        chip(d, x + i * (cw + gap), y, cw, h, label, i == on_index, fnt)
+    return y + h
+
+
+def build_phone_preview():
+    W, H = 1080, 3800
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    f_title = font(SANS, 52)
+    f_sub = font(SANS, 28)
+    f_card_title = font(SANS, 36)
+    f_label = font(SANS, 26)
+    f_body = font(SANS, 30)
+    f_small = font(SANS, 26)
+    f_input = font(SANS, 30)
+    f_btn = font(SANS, 38)
+    f_price = font(SANS, 46)
+
+    # 상태 바
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(SANS, 28), fill=TEXT)
+    d.text((W - 180, 18), "Wi-Fi  5G  ▮", font=font(SANS, 26), fill=TEXT)
+
+    pad = 36
+    y = 96
+    d.text((pad, y), "Balni 부동산 급매", font=f_title, fill=TEXT)
+    y += 62
+    d.text((pad, y), "실거래가 대비 급매 감시 · 로키드 안경 HUD 알림", font=f_sub, fill=DIM)
+    y += 62
+
+    def card(y, height):
+        rounded(d, [pad, y, W - pad, y + height], radius=28, fill=SURFACE, outline=DIVIDER)
+        return y
+
+    # 1) 시작/종료 카드
+    ch = 268
+    card(y, ch)
+    cx = pad + 32
+    cy = y + 30
+    d.ellipse([cx, cy + 6, cx + 20, cy + 26], fill=PRIMARY)
+    d.text((cx + 34, cy), "찾는 중 · 15분 간격 · 안경 1대 연결", font=f_body, fill=TEXT)
+    # 종료 상태 버튼 (실행 중이므로 빨간 '매물 찾기 종료')
+    by = cy + 60
+    rounded(d, [cx, by, W - pad - 32, by + 108], radius=24, fill=STOP)
+    label = "매물 찾기 종료"
+    tw = d.textlength(label, font=f_btn)
+    d.text(((W) / 2 - tw / 2, by + 26), label, font=f_btn, fill="#FFFFFF")
+    d.text((cx, by + 126), "마지막 스캔: 12-17 11:32 · 급매 후보 1건 · 단지 24곳 확인",
+           font=f_small, fill=DIM)
+    y += ch + 26
+
+    # 2) 조건 설정 카드
+    ch = 1070
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "조건 설정", font=f_card_title, fill=TEXT)
+    cy += 62
+    d.text((cx, cy), "실거래가 비교 기간", font=f_label, fill=DIM)
+    cy += 40
+    cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["6개월", "9개월", "1년"], 2) + 18
+    d.text((cx, cy), "2026.01 ~ 2026.12 (1년) 실거래가와 비교", font=f_small, fill=DIM)
+    cy += 52
+    d.text((cx, cy), "지역 (중복 선택)", font=f_label, fill=DIM)
+    cy += 40
+    fnt = font(SANS, 30)
+    labels = ["서울", "인천", "경기"]
+    on = [True, True, False]
+    cw = (W - 2 * (pad + 32) - 24) / 3
+    for i, lab in enumerate(labels):
+        chip(d, cx + i * (cw + 12), cy, cw, 84, lab, on[i], fnt)
+    cy += 104
+    d.text((cx, cy), "인천 연수구, 남동구, 부평구 외 22곳 (총 25곳)", font=f_small, fill=DIM)
+    cy += 44
+    rounded(d, [cx, cy, W - pad - 32, cy + 84], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
+    d.text((cx + 190, cy + 20), "구·시 자세히 선택", font=font(SANS, 30), fill=PRIMARY)
+    cy += 112
+    d.text((cx, cy), "평형 / 면적", font=f_label, fill=DIM)
+    cy += 40
+    cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["전체", "20평대", "30평대", "40평+"], 2) + 18
+    d.text((cx, cy), "급매 기준 (기준가 대비)", font=f_label, fill=DIM)
+    cy += 40
+    cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["3%", "5%", "7%", "10%"], 1) + 18
+    d.text((cx, cy), "전용면적→공급면적 환산 평형(전용/0.74) 기준 · 84.97㎡ = 35평형", font=f_small, fill=DIM)
+    cy += 44
+    d.text((cx, cy), "자동 스캔 간격", font=f_label, fill=DIM)
+    cy += 40
+    chip_row(d, cx, cy, W - 2 * (pad + 32), ["15분", "30분", "1시간", "수동"], 0)
+    y += ch + 26
+
+    # 3) API 키 카드
+    ch = 520
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "공식 API 키 (이 휴대폰에만 저장)", font=f_card_title, fill=TEXT)
+    cy += 46
+    d.text((cx, cy), "입력한 키는 이 휴대폰 SharedPreferences 에만 저장되고 앱·저장소에는 넣지 않습니다.",
+           font=font(SANS, 24), fill=DIM)
+    cy += 52
+    for label, value in (
+        ("data.go.kr 서비스키 (Decoding)", "••••••••••••••••••••••••"),
+        ("네이버 Client ID", "••••••••••••••"),
+        ("네이버 Client Secret", "••••••••••••••••"),
+    ):
+        d.text((cx, cy), label, font=f_label, fill=DIM)
+        cy += 34
+        rounded(d, [cx, cy, W - pad - 32, cy + 76], radius=18, fill="#F9FAFB", outline=DIVIDER)
+        d.text((cx + 20, cy + 20), value, font=f_input, fill=TEXT)
+        cy += 96
+    y += ch + 26
+
+    # 4) 매물 직접 비교 카드
+    ch = 420
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "매물 직접 비교", font=f_card_title, fill=TEXT)
+    cy += 52
+    rounded(d, [cx, cy, W - pad - 32, cy + 76], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + 20, cy + 20), "송도더샵센트럴파크", font=f_input, fill=TEXT)
+    cy += 92
+    half = (W - 2 * (pad + 32) - 16) / 2
+    rounded(d, [cx, cy, cx + half * 0.82, cy + 76], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + 20, cy + 20), "84.97", font=f_input, fill=TEXT)
+    rounded(d, [cx + half * 0.82 + 16, cy, W - pad - 32, cy + 76], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + half * 0.82 + 36, cy + 20), "79500", font=f_input, fill=TEXT)
+    cy += 92
+    rounded(d, [cx, cy, W - pad - 32, cy + 80], radius=22, fill=PRIMARY)
+    lab = "실거래가와 비교"
+    tw = d.textlength(lab, font=font(SANS, 32))
+    d.text(((cx + W - pad - 32) / 2 - tw / 2, cy + 20), lab, font=font(SANS, 32), fill="#FFFFFF")
+    y += ch + 26
+
+    # 5) 테스트/스캔 버튼
+    rounded(d, [pad, y, W - pad, y + 96], radius=24, fill=SURFACE, outline=PRIMARY, width=2)
+    lab = "테스트용 가상 급매 알림 보내기"
+    tw = d.textlength(lab, font=font(SANS, 32))
+    d.text(((W) / 2 - tw / 2, y + 26), lab, font=font(SANS, 32), fill=PRIMARY)
+    y += 112
+    rounded(d, [pad, y, W - pad, y + 88], radius=24, fill=SURFACE, outline=PRIMARY, width=2)
+    lab = "지금 한 번 스캔"
+    tw = d.textlength(lab, font=font(SANS, 32))
+    d.text(((W) / 2 - tw / 2, y + 22), lab, font=font(SANS, 32), fill=PRIMARY)
+    y += 112
+
+    # 6) 급매 후보 카드
+    ch = 620
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "급매 후보", font=f_card_title, fill=TEXT)
+    cy += 58
+    inner_x2 = W - pad - 32
+    rounded(d, [cx, cy, inner_x2, cy + 470], radius=20, fill="#F9FAFB", outline=DIVIDER)
+    ix = cx + 26
+    iy = cy + 24
+    d.text((ix, iy), "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
+    badge = "6.5% 낮음"
+    bw = d.textlength(badge, font=font(SANS, 26)) + 32
+    rounded(d, [inner_x2 - 26 - bw, iy - 4, inner_x2 - 26, iy + 44], radius=12, fill=TAG_LOW)
+    d.text((inner_x2 - 26 - bw + 16, iy + 4), badge, font=font(SANS, 26), fill=PRIMARY)
+    iy += 52
+    d.text((ix, iy), "35평형 · 84.97㎡ · 35평형(30평대)", font=font(SANS, 26), fill=DIM)
+    iy += 46
+    d.text((ix, iy), "매물 7억 9,500만원", font=f_price, fill=TEXT)
+    iy += 62
+    d.text((ix, iy), "2026.11.18 실거래 8억 5,000만원 대비 5,500만원(6.5%) 낮음",
+           font=font(SANS, 26), fill=PRIMARY)
+    iy += 46
+    for line in wrap_draw(d, "실거주 후기: 지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다.",
+                          font(SANS, 26), inner_x2 - ix - 26):
+        d.text((ix, iy), line, font=font(SANS, 26), fill=DIM)
+        iy += 36
+    iy += 6
+    d.text((ix, iy), "최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원",
+           font=font(SANS, 23), fill=DIM)
+    iy += 44
+    bw2 = (inner_x2 - ix - 24) / 3
+    for i, lab in enumerate(["네이버부동산", "호갱노노", "평면도·후기"]):
+        bx = ix + i * (bw2 + 12)
+        rounded(d, [bx, iy, bx + bw2, iy + 68], radius=18, fill=SURFACE, outline=PRIMARY, width=2)
+        tw = d.textlength(lab, font=font(SANS, 24))
+        d.text((bx + (bw2 - tw) / 2, iy + 20), lab, font=font(SANS, 24), fill=PRIMARY)
+    iy += 84
+    rounded(d, [ix, iy, inner_x2 - 26, iy + 68], radius=18, fill=PRIMARY)
+    lab = "이 후보를 안경으로 보내기"
+    tw = d.textlength(lab, font=font(SANS, 24))
+    d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
+    y += ch + 26
+
+    # 7) 정보·후원 카드
+    ch = 300
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "앱 정보 · 후원", font=f_card_title, fill=TEXT)
+    cy += 56
+    rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=PRIMARY)
+    lab = "카카오페이 후원 QR 열기"
+    tw = d.textlength(lab, font=font(SANS, 30))
+    d.text(((cx + inner_x2) / 2 - tw / 2, cy + 22), lab, font=font(SANS, 30), fill="#FFFFFF")
+    cy += 100
+    for line in wrap_draw(
+            d,
+            "국토교통부 실거래가 공개시스템 Open API · 네이버 검색 Open API 만 사용합니다. 네이버 부동산·호갱노노는 긁지 않고 바로가기 링크만 제공합니다.",
+            font(SANS, 23), inner_x2 - cx):
+        d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
+        cy += 32
+    d.text((cx, cy + 10), "v1.0 (versionCode 1) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    y += ch + 40
+
+    img = img.crop((0, 0, W, min(H, y)))
+    out = os.path.join(OUT, "preview_phone_v1.png")
+    img.save(out)
+    return out
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    print(build_phone_preview())
+    print(build_glasses_preview())

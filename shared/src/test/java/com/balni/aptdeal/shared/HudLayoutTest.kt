@@ -1,0 +1,146 @@
+package com.balni.aptdeal.shared
+
+import com.balni.aptdeal.shared.hud.HudLayoutEngine
+import com.balni.aptdeal.shared.hud.HudShade
+import com.balni.aptdeal.shared.protocol.DealAlert
+import com.balni.aptdeal.shared.protocol.ScanStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 안경 HUD 레이아웃 좌표 검사 — 480x480(로키드 기본)부터 640x640(최대)까지
+ * 모든 글자·박스가 화면 안에 있고, 상단 상태 바(y<60)를 침범하지 않는지 확인한다.
+ */
+class HudLayoutTest {
+
+    private val sizes = listOf(480 to 480, 512 to 512, 540 to 540, 600 to 600, 640 to 640, 480 to 640, 640 to 480)
+
+    private val longNameAlert = DealAlert.sample().copy(
+        aptName = "인천 연수구 송도동 더샵센트럴파크2단지아파트",
+        review = "역 5분·주차 넉넉, 관리 상태 좋고 단지가 조용하다는 실거주 후기가 많습니다. 학군도 무난합니다.",
+        reviewDetail = "실거주 후기: 지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다. 학군도 무난하다는 글이 많고, 관리사무소 응대가 좋다는 후기도 있습니다. 단점으로는 주말 주차 경쟁이 있다는 글이 일부 있습니다.",
+        sampleCount = 12,
+        recentTrades = listOf(
+            "2026.11.18" to 850_000_000L,
+            "2026.10.02" to 842_000_000L,
+            "2026.08.21" to 838_000_000L,
+            "2026.07.09" to 829_000_000L,
+            "2026.07.01" to 845_000_000L
+        )
+    )
+
+    private fun assertFrameInBounds(width: Int, height: Int, detail: Boolean, alert: DealAlert?) {
+        val frame = HudLayoutEngine.build(
+            alert = alert,
+            status = ScanStatus(scanLabel = "15분", count = 3),
+            index = 1,
+            total = 3,
+            btConnected = true,
+            detail = detail,
+            width = width,
+            height = height
+        )
+        val label = "${width}x$height detail=$detail"
+        assertTrue("$label 글자가 있어야 한다", frame.texts.isNotEmpty())
+        for (t in frame.texts) {
+            assertTrue("$label 상단 침범: '${t.text}' baseline=${t.baseline}", t.top >= HudLayoutEngine.STATUS_BASELINE - 1f || t.baseline <= HudLayoutEngine.STATUS_BASELINE + 1f)
+            assertTrue("$label 화면 위로 벗어남: '${t.text}'", t.top >= 0f)
+            assertTrue("$label 화면 아래로 벗어남: '${t.text}' bottom=${t.bottom} h=$height", t.bottom <= height)
+            assertTrue("$label 왼쪽 벗어남: '${t.text}'", t.x >= 0f)
+            if (t.align == com.balni.aptdeal.shared.hud.HudAlign.RIGHT) {
+                assertTrue("$label 오른쪽 벗어남: '${t.text}'", t.x <= width)
+                assertTrue("$label 폭 초과: '${t.text}'", t.x - t.estimatedWidth >= -1f)
+            } else {
+                assertTrue("$label 폭 초과: '${t.text}' x=${t.x} w=${t.estimatedWidth}", t.x + t.estimatedWidth <= width + 1f)
+                if (t.maxWidth > 0f) {
+                    assertTrue("$label maxWidth 초과: '${t.text}' ${t.estimatedWidth} > ${t.maxWidth}", t.estimatedWidth <= t.maxWidth + 2f)
+                }
+            }
+            assertTrue("$label 글자 크기 이상", t.sizePx > 8f && t.sizePx < 60f)
+        }
+        for (b in frame.boxes) {
+            assertTrue("$label 박스 위로: $b", b.y >= HudLayoutEngine.CONTENT_TOP)
+            assertTrue("$label 박스 아래로: $b (h=$height)", b.y + b.h <= height)
+            assertTrue("$label 박스 폭: $b", b.x + b.w <= width)
+        }
+        for (r in frame.rules) {
+            assertTrue("$label 선 위로: $r", r.y1 >= HudLayoutEngine.STATUS_BASELINE)
+            assertTrue("$label 선 아래로: $r", r.y1 <= height)
+        }
+        // 상단 상태줄은 반드시 y=60
+        assertTrue("$label 상태줄 위치", frame.texts.any { it.baseline == HudLayoutEngine.STATUS_BASELINE })
+    }
+
+    @Test
+    fun `모든 화면 크기에서 요약 HUD 가 화면 안에 들어온다`() {
+        for ((w, h) in sizes) {
+            assertFrameInBounds(w, h, detail = false, alert = DealAlert.sample())
+            assertFrameInBounds(w, h, detail = false, alert = longNameAlert)
+        }
+    }
+
+    @Test
+    fun `모든 화면 크기에서 상세 HUD 가 화면 안에 들어온다`() {
+        for ((w, h) in sizes) {
+            assertFrameInBounds(w, h, detail = true, alert = DealAlert.sample())
+            assertFrameInBounds(w, h, detail = true, alert = longNameAlert)
+        }
+    }
+
+    @Test
+    fun `알림이 없을 때 대기 화면도 화면 안에 들어온다`() {
+        for ((w, h) in sizes) {
+            assertFrameInBounds(w, h, detail = false, alert = null)
+        }
+    }
+
+    @Test
+    fun `상태줄은 안경 상단 바 아래 y60`() {
+        val frame = HudLayoutEngine.build(DealAlert.sample(), width = 480, height = 480)
+        assertEquals(60f, frame.topMargin, 0.001f)
+        assertEquals(2, frame.texts.count { it.baseline == 60f })
+        // 내용은 모두 상태줄 아래에서 시작
+        val content = frame.texts.filter { it.baseline > 60f }
+        assertTrue(content.isNotEmpty())
+        assertTrue(content.all { it.top > 60f })
+    }
+
+    @Test
+    fun `글자 폭 근사와 줄바꿈`() {
+        val width = HudLayoutEngine.estimateWidth("급매 8억 5,000만원", 20f)
+        assertTrue(width > 100f && width < 320f)
+        val lines = HudLayoutEngine.wrap("인천 연수구 송도동 더샵센트럴파크2단지아파트", 300f, 29f, 2)
+        assertEquals(2, lines.size)
+        assertTrue(lines.all { HudLayoutEngine.estimateWidth(it, 29f) <= 302f })
+        assertTrue(lines.last().endsWith("…"))
+        val single = HudLayoutEngine.wrap("역삼자이", 300f, 29f, 2)
+        assertEquals(listOf("역삼자이"), single)
+    }
+
+    @Test
+    fun `상세 화면에는 거래 이력과 후기가 들어간다`() {
+        val summary = HudLayoutEngine.build(longNameAlert, detail = false, width = 480, height = 480)
+        val detail = HudLayoutEngine.build(longNameAlert, detail = true, width = 480, height = 480)
+        assertTrue(summary.lines().any { it.contains("후기") })
+        assertTrue(detail.lines().any { it.contains("최근 실거래") })
+        assertTrue(detail.lines().any { it.contains("2026.11.18") })
+        assertTrue(detail.lines().any { it.contains("낮음") })
+        // 상세 모드에서도 상태줄은 유지
+        assertTrue(detail.texts.any { it.shade == HudShade.DIM && it.baseline == 60f })
+    }
+
+    @Test
+    fun `요약 화면은 낮음 퍼센트와 금액을 보여 준다`() {
+        val frame = HudLayoutEngine.build(DealAlert.sample(), width = 480, height = 480)
+        val all = frame.lines().joinToString(" | ")
+        assertTrue(all.contains("[급매 알림]"))
+        assertTrue(all.contains("테스트아파트"))
+        assertTrue(all.contains("35평형 · 84.97㎡"))
+        assertTrue(all.contains("7억 9,500만원"))
+        assertTrue(all.contains("8억 5,000만원"))
+        assertTrue(all.contains("2026.11.18"))
+        assertTrue(all.contains("6.5%"))
+        assertTrue(all.contains("낮음"))
+    }
+}

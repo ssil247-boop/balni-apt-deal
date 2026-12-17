@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FFF7F8FA</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="primary">#FF0B7A3B</color>
+    <color name="primary_dark">#FF075C2C</color>
+    <color name="stop">#FFC62828</color>
+    <color name="text">#FF1B1D21</color>
+    <color name="text_dim">#FF6B7280</color>
+    <color name="divider">#FFE5E7EB</color>
+    <color name="chip_bg">#FFF1F3F5</color>
+    <color name="chip_on">#FF0B7A3B</color>
+    <color name="accent_low">#FF0B7A3B</color>
+    <color name="accent_high">#FFC62828</color>
+    <color name="hud_green">#FF00FF66</color>
+    <color name="hud_bg">#FF000000</color>
+</resources>

@@ -1,0 +1,137 @@
+> [!WARNING]
+> ### ⚠️ 다운로드 주의 — 개인 개발·테스트용 저장소입니다
+>
+> **이 저장소와 APK 빌드는 개인 실험·개발 중인 테스트 빌드이며, 모든 기기·환경에서 검증되지 않았습니다. 일반 사용자는 다운로드 및 설치하지 마세요.**
+>
+> **⚠️ DO NOT DOWNLOAD / INSTALL** — This repository and its APK builds are **personal experimental, in-development test builds**, unverified across all devices and environments. **General users should NOT download or install the APKs.** Use at your own risk.
+
+---
+
+# Balni 부동산 급매 (balni-apt-deal) v1.0
+
+아파트 **실거래가 대비 급매**를 찾아 **로키드 AI 글래스 HUD**로 알려 주는 안드로이드 앱입니다.
+폰 앱이 국토교통부 실거래가 Open API로 기준가를 만들고, 네이버 검색 Open API로 급매 호가·실거주 후기를 확인한 뒤,
+조건에 맞는 매물을 블루투스 SPP로 안경에 밀어 줍니다. **비공식 크롤링·스크래핑은 하지 않습니다.**
+
+- 폰 APK: `balni-apt-deal-phone-debug.apk`
+- 안경 APK: `balni-apt-deal-glasses-debug.apk`
+- 최신 테스트 빌드: Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+
+## 무엇을 하는 앱인가
+
+```
+[폰] 조건 설정 → 국토교통부 실거래가 API(6/9/12개월) → 단지+타입(전용면적) 묶음
+      → 기준 실거래가(가장 최근 정상 거래 + 날짜) 계산
+      → 네이버 검색 API "단지명 급매" 글의 호가와 비교
+      → 기준보다 3·5·7·10% 이상 낮으면 급매 후보
+      → 블루투스 SPP(JSON 한 줄) → [안경] 초록 단색 HUD 알림 + TTS
+```
+
+### 폰 앱 (com.balni.aptdeal.phone)
+- **`매물 찾기 시작` / `매물 찾기 종료` 토글** — 첫 화면 맨 위.
+  - 시작: 전경 서비스 + 블루투스 SPP 서버 + 주기 스캔(15분/30분/1시간) + 알림
+  - 종료: **스캔 스레드·블루투스 SPP 서버·안경 세션·전경 알림·WakeLock 을 모두 정리**
+    (Balni 내비의 `스트리밍 시작` / `연결 끊기`와 같은 동작)
+- **조건 설정**
+  - 실거래가 비교 기간: **6개월 / 9개월 / 1년** (이번 달 포함, 예: 2026-12 기준 6개월 = 2026.07~2026.12)
+  - 지역: **서울(25개 구) / 인천(10개 구·군) / 경기(42개 시·구)** — 시도 칩으로 한 번에 고르거나 `구·시 자세히 선택`에서 중복 선택
+  - 평형/면적: 전체 / 20평대 / 30평대 / 40평대 이상 (전용면적 ㎡를 공급면적 기준 평형으로 환산)
+  - 급매 기준: 기준 실거래가 대비 3% / 5% / 7% / 10% 이상 낮음
+- **공식 API 키 입력** — `data.go.kr` 서비스키, 네이버 `X-Naver-Client-Id` / `X-Naver-Client-Secret`.
+  입력값은 **이 휴대폰의 `SharedPreferences` 에만** 저장되고 소스·APK·저장소에는 들어가지 않습니다.
+- **매물 직접 비교** — 단지명·전용면적·매물 호가(만원)를 넣으면 그 단지·타입의 기준 실거래가와 비교해 카드로 보여 주고, 안경으로도 보냅니다.
+- **바로가기 링크** — 카드에서 **네이버 부동산 / 호갱노노 / 평면도·후기(네이버 검색)** 로 한 번에 이동합니다.
+  (링크만 제공하며, 매물 사이트를 긁어 오지 않습니다.)
+- **테스트용 가상 급매 알림 보내기** — API 키가 없어도 안경 HUD 를 바로 시험할 수 있습니다.
+- **지금 한 번 스캔**, **카카오페이 후원 QR**(`https://qr.kakaopay.com/281006011000037244641399`), 데이터 출처 고지.
+
+### 안경 앱 (com.balni.aptdeal.glasses)
+- 검정 바탕 + **녹색 단색**(`#00FF66` / `#00CC52` / `#007A33`) HUD, 도파관에서 시야를 가리지 않는 구성
+- **상태줄 y = 60** — 로키드 OS 상단 바와 겹치지 않게 내림
+- 표시 내용: `[급매 알림]` · 단지명 · **평수/전용면적(타입)** · **매물가** · **기준 실거래가(날짜) 대비 얼마/몇% 낮음** · 실거주 후기 한 줄
+- 터치: **한 번 탭 = 다음 알림**, **길게 = 상세(최근 실거래 이력·후기 전문)**, **두 번 탭 = 종료**
+- 새 알림은 한국어 TTS 로 한 번 읽어 줍니다.
+- HUD 좌표는 `shared/HudLayoutEngine` 이 계산합니다 → **기기 화면과 미리보기 이미지의 배치가 동일**하고, 480×480 ~ 640×640 화면 경계를 단위 테스트로 검사합니다.
+
+## 설치
+
+1. 폰에 `balni-apt-deal-phone-debug.apk` 설치 → 블루투스/알림 권한 허용
+2. 안경에 `balni-apt-deal-glasses-debug.apk` 설치 (Rokid CXR / ADB 설치)
+3. 폰과 안경을 **블루투스로 페어링**한 뒤, 폰에서 `매물 찾기 시작`, 안경 앱 실행
+4. 폰 설정에서 API 키 저장 → 조건 선택 → `매물 찾기 시작`
+
+> 안경 앱은 페어링된 기기 중 폰(주요 기기 클래스 0x200)을 먼저 찾아 SPP 로 접속합니다.
+
+## API 키 발급
+
+| API | 쓰임 | 발급처 |
+| --- | --- | --- |
+| 국토교통부 아파트 매매 실거래가 상세 자료 (`RTMSDataSvcAptTradeDev`) | 기준 실거래가·거래일 | 공공데이터포털(data.go.kr) → 활용신청 → 일반 인증키(Decoding) |
+| 네이버 검색 Open API (블로그/이미지) | 급매 호가·실거주 후기·평면도 | developers.naver.com → 애플리케이션 등록 → Client ID/Secret |
+
+- `data.go.kr` 키를 넣을 때 **활용신청이 승인된 키**여야 합니다. 승인되지 않으면 앱이
+  `서비스키가 이 API에 등록되어 있지 않습니다 …` 라는 안내를 보여 줍니다(코드 30).
+- 네이버 키가 없으면 실거래가 비교는 되지만, 급매 호가를 읽지 못해 후보가 만들어지지 않습니다.
+
+## 데이터 출처와 법적 원칙
+
+- **국토교통부 실거래가 공개시스템 Open API** — 아파트 매매 실거래가(공공데이터, 공공누리)
+- **네이버 검색 Open API** — 블로그/이미지 검색 결과(공식 API)
+- **Rokid-Maps / Rokid-Relay / rokid-vibe-notify** — 블루투스 SPP JSON 브리지와 초록 단색 HUD 구조를 참고했습니다.
+  (`rokid-maps-kr` 앱의 `ProtocolCodec` · `HudStreamingService` · `HudView` 패턴을 이 앱 규모에 맞게 단순화)
+- **비공식 크롤링·스크래핑을 하지 않습니다.** 네이버 부동산(`land.naver.com`)·호갱노노(`hogangnono.com`)는
+  단지명 **검색 링크만** 만들어 사용자가 직접 열도록 합니다.
+- **샘플 키·하드코딩 키가 없습니다.** 저장소·APK 어디에도 API 키가 들어가지 않으며, 키는 사용자가 폰에서 입력해 `SharedPreferences` 에만 저장됩니다.
+
+## 개인정보
+
+- API 키는 폰의 `SharedPreferences`(`balni_apt_deal_prefs`)에만 저장됩니다.
+- 서버로 보내는 것은 공식 API 요청(법정동코드·계약월·검색어)뿐이며, 사용자 위치·연락처·계정 정보는 쓰지 않습니다.
+- 알림 기록은 폰 안에만 남습니다(같은 매물 중복 알림 방지용 id 포함).
+
+## 빌드
+
+```bash
+# JDK 17, Android SDK 36 필요
+export JAVA_HOME=/path/to/jdk17
+export ANDROID_HOME=/path/to/android-sdk
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest   # 단위·통합 테스트
+./gradlew :phone:assembleDebug :glasses:assembleDebug          # APK 2개
+
+# 결과
+phone/build/outputs/apk/debug/phone-debug.apk      → balni-apt-deal-phone-debug.apk
+glasses/build/outputs/apk/debug/glasses-debug.apk  → balni-apt-deal-glasses-debug.apk
+```
+
+### 예상화면 미리보기
+
+```bash
+./gradlew :shared:testDebugUnitTest --tests '*PreviewExportTest*'   # HUD 좌표 JSON 내보내기
+python3 tools/render_preview.py                                     # 미리보기 이미지 렌더
+```
+→ `downloads/balni-apt-deal/preview_phone_v1.png`, `downloads/balni-apt-deal/preview_glasses_hud_v1.png`
+
+## 검증 상태 (v1.0)
+
+**자동 테스트로 확인한 것 (75개 전부 통과)**
+- 6/9/12개월 조회 기간 계산(연도 경계, 이번 달 포함, 기간 안팎 판정)
+- LAWD_CD 지역 카탈로그: 서울 25 · 인천 10 · 경기 42, 단일·다중·시도 전체·중복 제거
+- 전용면적 → 평형 환산(공급면적 0.74 가정)과 20/30/40평대 필터, 타입 묶음 키
+- 기준 실거래가(최근 정상 거래, 해제 거래 제외, 중위가)와 급매 비교(금액·%·임계값·문구)
+- 국토교통부 XML/JSON 파싱(엔티티, 계약일 보정, data.go.kr 오류 코드 30 메시지)
+- 네이버 블로그 파싱(HTML 태그 제거, "8억5천"/"85,000만원" 호가 추출, 평형별 글 구분, 후기 한 줄 요약)
+- 폰↔안경 JSON 직렬화/역직렬화(특수문자·줄바꿈 포함)
+- HUD 좌표: 480×480·512×512·540×540·600×600·640×640·480×640·640×480 에서 요약/상세/대기 화면 모두 화면 안, 상태줄 y=60 유지
+- 통합 시뮬레이션: 지역 단일/다중 → 기간 필터 → 평형 필터 → 급매 판정 → JSON → HUD 480×480 표시까지 한 번에
+
+**실기기 확인이 필요한 것**
+- 폰과 로키드 안경의 실제 SPP 연결(페어링 상태·기기 클래스에 따라 접속 방식이 달라질 수 있음)
+- 안경 해상도·시야에서 글자 크기 적정성, 도파관 밝기
+- data.go.kr 활용신청이 승인된 키로 실제 실거래가 수신(이 저장소 개발 환경에서는 키 미승인으로 오류 코드 30까지만 확인)
+- 네이버 키로 실제 호가·후기 수신
+
+## 라이선스
+
+개인 개발·테스트용 저장소입니다. 참고한 오픈소스(Rokid-Maps 등)의 라이선스와 데이터 제공기관의 이용 조건을 따릅니다.
