@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.7 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.8 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.7 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_7.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_8.png
        downloads/balni-apt-deal/preview_phone_v1_4_manual.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
@@ -110,7 +110,7 @@ def build_glasses_preview():
         d.rectangle([x - 2, top - 2, x + panel.width + 1, top + panel.height + 1], outline="#2A2F35")
         x += panel.width + gap
     d.text((pad, top + top_h + 14),
-           "제목 아래 '위치 시·구·동' 줄 · 상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내 (v1.7: 같은 이름이라도 동이 다르면 다른 단지 · 전세·대출 금액은 호가에서 제외)",
+           "제목 아래 '위치 시·구·동' 줄 · 상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내 (v1.8: 낙폭 25% 이상 이상치 제외 · 같은 이름이라도 동이 다르면 다른 단지)",
            font=sub, fill=dim)
     out = os.path.join(OUT, "preview_glasses_hud_v1.png")
     img.save(out)
@@ -153,7 +153,7 @@ def switch_row(d, x, y, w, label, on, size=28):
 
 
 def build_phone_preview():
-    W, H = 1080, 6300
+    W, H = 1080, 6600
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     f_title = font(SANS, 52)
@@ -225,7 +225,7 @@ def build_phone_preview():
     y += ch + 26
 
     # 2) 조건 설정 카드
-    ch = 1130
+    ch = 1250
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "조건 설정", font=f_card_title, fill=TEXT)
@@ -256,7 +256,14 @@ def build_phone_preview():
     cy += 40
     cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["3%", "5%", "7%", "10%"], 1) + 18
     d.text((cx, cy), "전용면적→공급면적 환산 평형(전용/0.74) 기준 · 84.97㎡ = 35평형", font=f_small, fill=DIM)
-    cy += 54
+    cy += 42
+    for line in wrap_draw(
+            d,
+            "기준가 대비 25% 이상 낮은 거래·호가는 이상치(전세·오타·다른 단지)로 보고 제외합니다 · 실제 급매 3~24%만 알립니다",
+            font(SANS, 23), W - 2 * (pad + 32)):
+        d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
+        cy += 32
+    cy += 12
     d.text((cx, cy), "자동 스캔 간격 (일 단위)", font=f_label, fill=DIM)
     cy += 40
     cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["하루", "일주일", "수동입력", "끄기"], 0) + 20
@@ -419,24 +426,24 @@ def build_phone_preview():
         d.text((bx + (bw2 - tw) / 2, iy + 20), lab, font=font(SANS, 24), fill=PRIMARY)
     y += ch + 26
 
-    # 6-2) v1.7 — 동명이인 분리·전세 오인 차단 설명 카드 (두산 주안동 vs 청라동)
+    # 6-2) v1.8 — 비정상 급락 기준 25% 강화 설명 카드
     ch = 780
     card(y, ch)
     cy = y + 30
-    d.text((cx, cy), "v1.7 동명이인 분리 · 전세 오인 차단", font=f_card_title, fill=TEXT)
+    d.text((cx, cy), "v1.8 비정상 급락 기준 25% 강화", font=f_card_title, fill=TEXT)
     cy += 54
     for line in wrap_draw(
             d,
-            "같은 이름이라도 동이 다르면 다른 단지로 봅니다. 전세·보증금·대출 금액은 매매 호가에서 빼고, 기준가 대비 40% 넘게 낮은 호가는 다른 단지·전세·오타로 봅니다.",
+            "「실거래가 40%급락이 말이되니」 — 기준가 대비 25% 이상 낮은 거래·호가는 이상치로 보고 모두 제외합니다. 실제 아파트 급매 범위(3~24%)만 알립니다.",
             font(SANS, 25), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
         cy += 34
     cy += 16
     rows = (
-        ("주안동 두산 25평 2억 9,000만원", "인천 미추홀구 주안동 · 기준 3억 1,000만원 대비 6.5%", "알림"),
-        ("청라동 두산 25평 9억 8,000만원", "인천 서해구 청라동 · 기준 10억 4,000만원 대비 5.8%", "알림"),
-        ("청라동 글의 '전세 3억·대출 2억'", "매매가 아님 · 호가에서 제외 (매매 10억만 인식)", "제외"),
-        ("청라동 두산에 3억 매물", "기준 10억 4,000만원 대비 71% 낙폭 · 다른 단지·전세·오타", "제외"),
+        ("청라동 두산 24% 낮은 호가", "기준 10억 4,000만원 · 7억 9,040만원 — 24% 통과 (상한 안쪽)", "알림"),
+        ("청라동 두산 25% 낮은 호가", "기준 10억 4,000만원 · 7억 8,000만원 — 25%부터 제외", "제외"),
+        ("26% · 39% 낮은 호가", "10억대 단지에 6억대 호가 → 전세·오타·다른 단지로 제외", "제외"),
+        ("v1.7 캐시의 25~39% 카드", "캐시 형식 4로 올려 첫 실행 시 자동 정리", "정리"),
     )
     for title, why, verdict in rows:
         rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
@@ -465,7 +472,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.7)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), "최신 버전 사용 중 (v1.8)", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -490,11 +497,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.7 (versionCode 8) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.8 (versionCode 9) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_7.png")
+    out = os.path.join(OUT, "preview_phone_v1_8.png")
     img.save(out)
     return out
 
