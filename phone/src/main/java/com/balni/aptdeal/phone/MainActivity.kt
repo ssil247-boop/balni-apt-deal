@@ -224,9 +224,12 @@ class MainActivity : AppCompatActivity() {
                 R.id.int1d -> applyIntervalDays(ScanInterval.DEFAULT_DAYS)
                 R.id.int7d -> applyIntervalDays(7)
                 R.id.intOff -> applyIntervalDays(ScanInterval.OFF)
-                R.id.intManual -> showManualIntervalDialog()
+                // 「수동입력」은 아래 버튼 클릭 리스너가 다이얼로그를 연다
+                // (이미 선택된 칩을 다시 눌러 값을 바꾸는 경우에도 열리도록)
             }
         }
+        // 이미 「수동입력」이 선택된 상태에서 한 번 더 누르면 다이얼로그를 다시 연다
+        findViewById<RadioButton>(R.id.intManual).setOnClickListener { showManualIntervalDialog() }
 
         sidoSeoul.setOnClickListener { onSidoToggled(Sido.SEOUL, sidoSeoul.isChecked) }
         sidoIncheon.setOnClickListener { onSidoToggled(Sido.INCHEON, sidoIncheon.isChecked) }

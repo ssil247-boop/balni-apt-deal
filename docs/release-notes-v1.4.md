@@ -38,6 +38,7 @@ VERSION_NAME=1.4
 - `수동입력` 을 누르면 숫자 입력칸이 있는 다이얼로그가 열립니다. 예: 3 · 14 · 30 · 90일.
 - **1~365 사이 정수만 저장**됩니다. 빈칸 · `0` · 음수 · `365` 초과 · 소수 · 글자는 저장되지 않고 입력칸에 오류를 표시합니다.
 - `취소` 를 누르면 이전 칩 선택으로 돌아갑니다.
+- `수동입력` 이 이미 선택된 상태에서 **한 번 더 누르면** 다이얼로그가 다시 열려 값을 바꿀 수 있습니다.
 - 저장하면 스캔이 돌고 있는 중이라도 **다음 스캔 시각을 지금부터 새 간격으로 다시 잡습니다**(`ACTION_RESYNC_INTERVAL`).
 
 ### 3. 저장 구조 변경 + 옛 값 자동 마이그레이션
@@ -83,6 +84,6 @@ VERSION_NAME=1.4
 
 ## SHA-256
 ```
-86e77c3a9faf2fb9f81fbf0ed2d30f9a925cfa214af78e0c6d58c5653c81ce4e  balni-apt-deal-phone-debug.apk
-45c6e28203e35b24393772578acbc62b73127c9c0dbac5f684c5b7c2aa7e84fe  balni-apt-deal-glasses-debug.apk
+2c661eb179164be8e793b59536a5771f71f49a02319e207b26cd1f33251e6312  balni-apt-deal-phone-debug.apk
+464a8e37012bd74829ef44c6502402b90c9ca5f4d8fc37febb1707eb99dd1d60  balni-apt-deal-glasses-debug.apk
 ```
