@@ -31,6 +31,23 @@
             android:textColor="@color/text_dim"
             android:textSize="12sp" />
 
+        <!-- 새 버전 배너 (새 버전이 있을 때만 보인다) -->
+        <TextView
+            android:id="@+id/updateBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_update_banner"
+            android:paddingLeft="12dp"
+            android:paddingTop="9dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="9dp"
+            android:text="새 버전 있음 · 지금 업데이트"
+            android:textColor="@color/primary_dark"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <!-- 시작/종료 카드 -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -107,6 +124,42 @@
                 android:text="마지막 스캔: 없음"
                 android:textColor="@color/text_dim"
                 android:textSize="12sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="12dp"
+                android:background="@color/divider" />
+
+            <!-- v1.2: 안경 음성 제어 -->
+            <Switch
+                android:id="@+id/switchVoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/label_voice"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/voiceHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/hint_voice"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnVoiceCommand"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_outline"
+                android:text="@string/btn_voice_command"
+                android:textAllCaps="false"
+                android:textColor="@color/primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- 조건 설정 -->
@@ -565,6 +618,56 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="14sp" />
 
+            <!-- v1.2: 업데이트 · 안경 펌업 -->
+            <TextView
+                android:id="@+id/updateStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="업데이트 확인 전"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnCheckUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_outline"
+                android:text="@string/btn_check_update"
+                android:textAllCaps="false"
+                android:textColor="@color/primary"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnPushGlasses"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_outline"
+                android:text="@string/btn_push_glasses"
+                android:textAllCaps="false"
+                android:textColor="@color/primary"
+                android:textSize="14sp" />
+
+            <CheckBox
+                android:id="@+id/switchAutoPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="@string/label_auto_push"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. APK 는 폰 안에만 저장됩니다."
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -586,7 +689,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="v1.1 (versionCode 2) · 개인 개발·테스트용 빌드"
+                android:text="v1.2 (versionCode 3) · 개인 개발·테스트용 빌드"
                 android:textColor="@color/text_dim"
                 android:textSize="11sp" />
         </LinearLayout>

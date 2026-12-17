@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -21,8 +22,13 @@ import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.balni.aptdeal.shared.calc.WonFormat
 import com.balni.aptdeal.shared.protocol.DealAlert
+import com.balni.aptdeal.shared.protocol.VoiceStatus
+import com.balni.aptdeal.shared.update.ApkTransfer
+import com.balni.aptdeal.shared.voice.VoiceCommand
+import java.io.File
 import java.util.Locale
 
 /**
@@ -49,6 +55,7 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var shuttingDown = false
     private val handler = Handler(Looper.getMainLooper())
     private var exitRunnable: Runnable? = null
+    private var voiceClearRunnable: Runnable? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -72,9 +79,16 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         hudView = findViewById(R.id.hudView)
 
         hudView.onSingleTap = {
-            val before = hudView.state.index
-            hudView.state = hudView.state.next()
-            if (hudView.state.index == before) btClient.sendNext()
+            // v1.2 — 음성 제어가 켜져 있으면 한 번 탭 = 듣기 시작, 꺼져 있으면 다음 알림
+            if (hudView.state.voiceEnabled) {
+                hudView.state = hudView.state.withVoiceListening()
+                btClient.sendVoiceStart()
+                speakText("말씀하세요")
+            } else {
+                val before = hudView.state.index
+                hudView.state = hudView.state.next()
+                if (hudView.state.index == before) btClient.sendNext()
+            }
         }
         hudView.onLongPress = { hudView.state = hudView.state.toggleDetail() }
         hudView.onDoubleTap = { shutdown() }
@@ -101,7 +115,53 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     lastSpokenId = ""
                     hudView.state = hudView.state.cleared()
                 }
-            }
+            },
+            onSettings = { settings ->
+                // 폰의 `안경 음성 제어` 스위치 값을 그대로 따른다
+                runOnUiThread { hudView.state = hudView.state.withSettings(settings.voiceEnabled) }
+            },
+            onVoiceStatus = { status ->
+                runOnUiThread {
+                    hudView.state = hudView.state.withVoiceStatus(status)
+                    when (status.state) {
+                        VoiceStatus.STATE_RECOGNIZED -> speakText(status.text.ifBlank { "알겠습니다" })
+                        VoiceStatus.STATE_ERROR -> speakText(status.text.ifBlank { "다시 말씀해 주세요" })
+                        VoiceStatus.STATE_IDLE -> Unit
+                        else -> Unit
+                    }
+                    if (status.state == VoiceStatus.STATE_RECOGNIZED || status.state == VoiceStatus.STATE_ERROR) {
+                        scheduleVoiceClear()
+                    } else if (status.state == VoiceStatus.STATE_LISTENING) {
+                        voiceClearRunnable?.let { handler.removeCallbacks(it) }
+                        voiceClearRunnable = null
+                    }
+                    if (status.state == VoiceStatus.STATE_RECOGNIZED &&
+                        VoiceCommand.fromKey(status.command) == VoiceCommand.CLOSE
+                    ) {
+                        shutdown()
+                    }
+                }
+            },
+            onApkProgress = { sent, total ->
+                runOnUiThread {
+                    hudView.state = hudView.state.withNotice("안경 앱 업데이트 중 ${percent(sent, total)}%")
+                }
+            },
+            onApkReady = { file, info ->
+                runOnUiThread {
+                    hudView.state = hudView.state.withNotice("안경 앱 v${info.versionCode} 준비 완료 — 설치 화면")
+                    speakText("새 안경 앱을 설치합니다")
+                    installApk(file)
+                }
+            },
+            onApkFailed = { reason ->
+                runOnUiThread {
+                    hudView.state = hudView.state.withNotice("안경 앱 받기 실패: $reason")
+                    speakText("안경 앱을 받지 못했습니다")
+                }
+            },
+            appVersionCode = BuildConfig.VERSION_CODE,
+            appVersionName = BuildConfig.VERSION_NAME
         )
 
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -121,6 +181,44 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val text = "급매 알림. ${alert.aptName}. ${alert.pyeong}평형. " +
             "매물 ${WonFormat.format(alert.askingWon)}. 기준 실거래가 대비 $direction."
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "deal_alert")
+    }
+
+    /** v1.2 — 음성 명령 확인·안내를 짧게 읽어 준다 */
+    private fun speakText(text: String) {
+        if (!ttsReady || text.isBlank()) return
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice_reply")
+    }
+
+    /** 알아들음/오류 문구는 잠시만 보여 주고 지운다 */
+    private fun scheduleVoiceClear() {
+        voiceClearRunnable?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable {
+            hudView.state = hudView.state.clearVoice()
+            voiceClearRunnable = null
+        }
+        voiceClearRunnable = runnable
+        handler.postDelayed(runnable, 2_500L)
+    }
+
+    private fun percent(sent: Int, total: Int): Int = ApkTransfer.progressPercent(sent, total)
+
+    /** v1.2 — 폰이 보내 준 안경 앱 APK 를 패키지 설치 화면으로 넘긴다 */
+    private fun installApk(file: File) {
+        try {
+            launchingExternal = true
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            Log.i(TAG, "안경 앱 설치 화면을 열었습니다: ${file.name}")
+        } catch (e: Exception) {
+            launchingExternal = false
+            Log.e(TAG, "설치 화면을 열지 못했습니다: ${e.message}")
+            hudView.state = hudView.state.withNotice("설치 화면을 열지 못했습니다 — 폰에서 다시 보내 주세요")
+        }
     }
 
     override fun onInit(status: Int) {

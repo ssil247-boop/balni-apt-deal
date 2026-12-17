@@ -88,6 +88,7 @@ class HudView @JvmOverloads constructor(
             total = state.alerts.size,
             btConnected = state.btConnected,
             detail = state.detail,
+            voiceEnabled = state.voiceEnabled,
             width = width,
             height = height
         )
@@ -111,6 +112,27 @@ class HudView @JvmOverloads constructor(
                 HudAlign.RIGHT -> Paint.Align.RIGHT
             }
             canvas.drawText(t.text, t.x, t.baseline, paint)
+        }
+
+        // v1.2 — 음성 안내(듣는 중/알아들음)와 펌업 진행률은 화면 아래에 겹쳐 보여 준다
+        val overlay = when {
+            state.closingMessage.isNotBlank() -> ""
+            state.voiceText.isNotBlank() -> state.voiceText
+            else -> state.notice
+        }
+        if (overlay.isNotBlank()) {
+            val unit = minOf(width, height)
+            val boxH = unit * 0.14f
+            val top = height - boxH - unit * 0.04f
+            canvas.drawRect(0f, top, width.toFloat(), top + boxH, bgPaint)
+            boxPaint.color = HudShade.BRIGHT.argb
+            boxPaint.strokeWidth = 2f
+            canvas.drawRoundRect(RectF(unit * 0.05f, top, width - unit * 0.05f, top + boxH), 10f, 10f, boxPaint)
+            val paint = paintFor(HudShade.BRIGHT, true).apply {
+                textSize = unit * 0.055f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(overlay, width / 2f, top + boxH * 0.68f, paint)
         }
 
         // 종료 안내 문구가 있으면 화면 가운데에 덮어 보여 준다

@@ -34,5 +34,13 @@
     <string name="btn_scan_now">지금 한 번 스캔</string>
     <string name="btn_support">카카오페이 후원 QR 열기</string>
 
+    <!-- v1.2: 업데이트·펌업·음성 제어 -->
+    <string name="btn_check_update">업데이트 확인 · 자동 펌업</string>
+    <string name="btn_push_glasses">안경 자동 펌업</string>
+    <string name="label_auto_push">연결 시 안경 자동 펌업</string>
+    <string name="label_voice">안경 음성 제어</string>
+    <string name="btn_voice_command">🎤 음성 명령</string>
+    <string name="hint_voice">켜면 안경 한 번 탭이 음성 명령이 됩니다 · 말로: 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트</string>
+
     <string name="notice_legal">이 앱은 국토교통부 실거래가 공개시스템 Open API와 네이버 검색 Open API만 사용합니다. 네이버 부동산·호갱노노를 긁지 않고, 단지명 검색 링크로 바로가기만 제공합니다.</string>
 </resources>

@@ -109,6 +109,36 @@ class Prefs(context: Context) {
     /** 앱 정보 화면·후원 링크 */
     val supportUrl: String get() = SUPPORT_URL
 
+    // ── v1.2: 업데이트·펌업·음성 제어 ─────────────────────────────────
+
+    /** 연결 시 안경 자동 펌업 (기본 켜짐) */
+    var autoPushGlasses: Boolean
+        get() = sp.getBoolean(KEY_AUTO_PUSH, true)
+        set(value) = sp.edit().putBoolean(KEY_AUTO_PUSH, value).apply()
+
+    /** 안경 음성 제어 (기본 꺼짐 — 켜면 안경 한 번 탭이 음성 명령이 된다) */
+    var voiceControlEnabled: Boolean
+        get() = sp.getBoolean(KEY_VOICE, false)
+        set(value) = sp.edit().putBoolean(KEY_VOICE, value).apply()
+
+    /** 같은 안경 버전을 두 번 밀지 않기 위해 기억하는 마지막 성공 versionCode */
+    var lastPushedGlassesVersionCode: Int
+        get() = sp.getInt(KEY_PUSHED_GLASSES_VER, 0)
+        set(value) = sp.edit().putInt(KEY_PUSHED_GLASSES_VER, value).apply()
+
+    /** 안경이 마지막으로 알려 준 안경 앱 버전 (모르면 -1) */
+    var glassesVersionCode: Int
+        get() = sp.getInt(KEY_GLASSES_VER, -1)
+        set(value) = sp.edit().putInt(KEY_GLASSES_VER, value).apply()
+
+    var glassesVersionName: String
+        get() = sp.getString(KEY_GLASSES_VER_NAME, "") ?: ""
+        set(value) = sp.edit().putString(KEY_GLASSES_VER_NAME, value).apply()
+
+    var lastUpdateCheckAt: Long
+        get() = sp.getLong(KEY_UPDATE_CHECKED_AT, 0L)
+        set(value) = sp.edit().putLong(KEY_UPDATE_CHECKED_AT, value).apply()
+
     companion object {
         private const val NAME = "balni_apt_deal_prefs"
         private const val KEY_PERIOD = "period_months"
@@ -123,6 +153,12 @@ class Prefs(context: Context) {
         private const val KEY_LAST_STATUS = "last_status"
         private const val KEY_ALERTED = "alerted_ids"
         private const val KEY_LAST_ALERTS = "last_alerts"
+        private const val KEY_AUTO_PUSH = "auto_push_glasses"
+        private const val KEY_VOICE = "voice_control_enabled"
+        private const val KEY_PUSHED_GLASSES_VER = "pushed_glasses_version"
+        private const val KEY_GLASSES_VER = "glasses_version_code"
+        private const val KEY_GLASSES_VER_NAME = "glasses_version_name"
+        private const val KEY_UPDATE_CHECKED_AT = "update_checked_at"
 
         /** Balni 내비와 같은 카카오페이 송금 QR */
         const val SUPPORT_URL = "https://qr.kakaopay.com/281006011000037244641399"

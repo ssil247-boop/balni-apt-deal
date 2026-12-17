@@ -13,15 +13,44 @@
 로키드 AI 글래스 HUD 로 알려 주는 두 APK(폰 + 안경) 앱입니다.
 
 - 저장소: <https://github.com/ssil247-boop/balni-apt-deal>
-- 최신 테스트 빌드: v1.1 (`versionCode 2`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+- 최신 테스트 빌드: v1.2 (`versionCode 3`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 - **이 저장소와 APK 는 개인 개발·테스트용이며 일반 사용자는 다운로드·설치하지 마세요.**
 
 ## 버전 요약
 
 | 버전 | versionCode | 날짜 | 핵심 변경 | 오류·수정 |
 | --- | --- | --- | --- | --- |
+| v1.2 | 3 | 2026-12-17 | **자동 업데이트 · 안경 자동 펌업(APK 블루투스 전송 + SHA-256 검증) · 안경 음성 제어/폰 음성 명령** — GitHub Release `apk-latest` 확인, `업데이트 확인 · 자동 펌업`/`안경 자동 펌업`, `안경 음성 제어` 스위치와 `🎤 음성 명령`, 새버전 배너 | 개발 중 발견·수정 2건 + 시뮬레이션 테스트 15개 추가 |
 | v1.1 | 2 | 2026-12-17 | **`안경 연결 / 연결 중지` 버튼을 `매물 찾기 시작 / 종료` 와 분리** — 안경 연결(SPP 서버)과 주기 스캔을 독립 상태(`MonitorState`)로 관리, 연결 중지 시 안경 `clear`(TTS/오디오 중지) 전송, 폰 미리보기 갱신 | 개발 중 발견·수정 2건(아래) |
 | v1.0 | 1 | 2026-12-17 | 첫 배포. 폰↔안경 두 APK, 실거래가 6/9/12개월 비교, 서울·인천·경기 법정동코드 선택, 평형/타입 필터, 급매 기준 3·5·7·10%, 블루투스 SPP JSON 알림, 안경 초록 단색 HUD(상태줄 y=60), `매물 찾기 시작/종료` 토글, 테스트 가상 알림, 카카오페이 후원 | 개발 중 발견·수정 6건(아래) |
+
+## v1.2 (versionCode 3, 2026-12-17)
+
+### 새 기능
+- **자동 업데이트 (폰)** — 앱 실행 시 백그라운드 + `업데이트 확인 · 자동 펌업` 버튼으로 GitHub Release `apk-latest` 확인 (공개 API, 토큰 없음).
+  - 릴리스 노트의 `VERSION_CODE` / `VERSION_NAME` 을 읽어 비교하고 자산 `size`·`updated_at` 표시.
+  - 상태줄 `최신 버전 사용 중 (v1.2)` / `새 버전 있음 (v1.3) → 지금 업데이트`, 새 버전일 때만 위쪽 얇은 배너.
+  - 내려받은 폰 APK 는 릴리스 `sha256.txt` 와 SHA-256 이 **일치할 때만** 설치 화면을 엽니다(불일치 파일 삭제).
+- **안경 자동 펌업 (폰 → 안경, 블루투스)** — `apk_start` / `apk_chunk` / `apk_end` 로 안경 앱 APK 를 3,072바이트 조각으로 전송.
+  - 진행률 `안경 전송 중 45%...` 를 폰 알림·상태줄·안경 HUD 에 표시.
+  - 안경은 접속 시 `version_info`(versionCode)를 보고하고, 받은 APK 의 크기·SHA-256 을 검증해 `apk_result` 로 회신한 뒤 설치 화면을 엽니다.
+  - `연결 시 안경 자동 펌업` 체크(기본 켜짐) + `안경 자동 펌업` 버튼. 같은 버전은 성공 후 반복하지 않고, 버전을 보고하지 않는 v1.1 이하 안경은 한 번만 시도합니다.
+- **안경 음성 제어** — 폰의 `안경 음성 제어` 스위치를 켜면 안경 한 번 탭이 음성 명령이 됩니다.
+  - 폰이 블루투스 SCO 마이크(SCO 불가 시 폰 마이크, `RECORD_AUDIO`)로 한국어를 듣고 `voice_status` 로 결과를 안경에 표시합니다.
+  - 명령: `다음`/`다음 매물` · `상세`/`자세히`/`후기` · `요약` · `스캔`/`새로고침`/`매물 찾기` · `매물 찾기 종료` · `연결 중지` · `종료` · `업데이트`/`펌업`
+  - 안경 HUD: `듣는 중...` / 알아들음 / 실패 문구를 화면 아래 박스에 표시하고 TTS 확인. 바닥 안내줄이 `탭: 음성 명령 …` 으로 바뀝니다.
+  - 폰 앱의 `🎤 음성 명령` 버튼으로 같은 명령을 폰에서도 실행합니다.
+- **예상화면** — `tools/render_preview.py` 를 갱신해 `downloads/balni-apt-deal/preview_phone_v1_2.png` 재생성, 저장소 `screenshots/preview_phone_v1.png` 도 같은 이미지로 교체.
+
+### 개발 중 발견·수정한 오류
+1. **깨진 JSON 한 줄이 블루투스 연결을 끊음** — `MiniJson` 은 잘못된 입력에 예외를 던지므로, 블루투스로 들어온 잡음·깨진 줄 하나로 수신 루프가 종료될 수 있었습니다. `ReleaseManifest` 와 `DealCodec` 의 모든 디코더를 `runCatching` 으로 감싸 해당 줄만 버리도록 수정(시뮬레이션 테스트에서 발견).
+2. **`VERSION_CODE` 가 없는 릴리스에서 새 버전으로 오인** — 릴리스 노트에 표식이 없으면 `versionCode = 0` 으로 두고 업데이트 판단을 하지 않도록 명시(엉뚱한 설치 방지).
+
+### 검증
+- 단위·통합 테스트 **156개 전부 통과**(`shared` 117, `phone` 21, `glasses` 18). v1.1 90개 + v1.2 66개.
+  - 새 테스트: `ReleaseManifestTest` 7, `ApkTransferTest` 7, `UpdatePolicyTest` 11, `VoiceCommandTest` 12, `VoiceProtocolTest` 6, `EndToEndSimulationTest` 11, `GlassesRoundTripSimulationTest` 4, `HudStateTest` +6, `HudLayoutTest` +1, `ProtocolTest` 유지.
+- `./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest :glasses:testDebugUnitTest :phone:assembleDebug :glasses:assembleDebug` 성공, 두 APK `versionCode 3 / versionName 1.2`.
+- **실기기 확인은 남아 있습니다** — SPP 연결, 안경 무선 펌업 전송 시간·설치 화면, SCO 마이크 음성 인식.
 
 ## v1.1 (versionCode 2, 2026-12-17)
 

@@ -122,6 +122,7 @@ object HudLayoutEngine {
      * @param alert 표시할 급매(없으면 "알림 없음" 대기 화면)
      * @param index 현재 알림 순번(0-base), total 대기 중 알림 수
      * @param detail 길게 눌러 상세(거래·후기 자세히) 화면일 때 true
+     * @param voiceEnabled 안경 음성 제어가 켜져 있을 때 true — 바닥 안내줄이 `탭: 음성 명령` 으로 바뀜
      */
     fun build(
         alert: DealAlert?,
@@ -130,6 +131,7 @@ object HudLayoutEngine {
         total: Int = 0,
         btConnected: Boolean = true,
         detail: Boolean = false,
+        voiceEnabled: Boolean = false,
         width: Int = 480,
         height: Int = 480
     ): HudFrame {
@@ -233,7 +235,7 @@ object HudLayoutEngine {
                 }
             }
             cy += 8f * scale
-            putFooter("탭: 다음 알림   길게: 상세")
+            putFooter(if (voiceEnabled) "탭: 음성 명령   길게: 상세" else "탭: 다음 알림   길게: 상세")
             return HudFrame(width, height, STATUS_BASELINE, texts, rules, boxes, detail, 0)
         }
 
@@ -298,7 +300,7 @@ object HudLayoutEngine {
             for (line in wrap(reviewText, contentW, reviewSize, 2)) {
                 put(line, reviewSize, HudShade.NORMAL, advance = reviewSize * 1.25f)
             }
-            putFooter("탭: 다음   길게: 상세   두번: 종료")
+            putFooter(if (voiceEnabled) "탭: 음성 명령   길게: 상세   두번: 종료" else "탭: 다음   길게: 상세   두번: 종료")
         } else {
             // ── 상세: 거래 이력 + 후기 전문 ──────────────────────
             if (alert.recentTrades.isNotEmpty()) {
@@ -315,7 +317,7 @@ object HudLayoutEngine {
                     put(line, 15f * scale, HudShade.NORMAL, advance = 18f * scale)
                 }
             }
-            putFooter("길게: 요약으로   탭: 다음   두번: 종료")
+            putFooter(if (voiceEnabled) "탭: 음성 명령   길게: 요약   두번: 종료" else "길게: 요약으로   탭: 다음   두번: 종료")
         }
 
         return HudFrame(width, height, STATUS_BASELINE, texts, rules, boxes, detail, 0)

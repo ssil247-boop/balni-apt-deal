@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.1 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.2 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.1 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_1.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_2.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
 import json
@@ -135,8 +135,21 @@ def chip_row(d, x, y, w, labels, on_index, h=84, gap=12):
     return y + h
 
 
+def switch_row(d, x, y, w, label, on, size=28):
+    """안드로이드 Switch 흉내 — 왼쪽 라벨, 오른쪽 토글"""
+    fnt = font(SANS, size)
+    d.text((x, y), label, font=fnt, fill=TEXT)
+    tw, th = 96, 48
+    sx = x + w - tw
+    rounded(d, [sx, y - 6, sx + tw, y - 6 + th], radius=th // 2,
+            fill=PRIMARY if on else CHIP_BG, outline=None if on else DIVIDER)
+    cx_ = sx + (tw - 22 if on else 26)
+    d.ellipse([cx_ - 18, y + 4, cx_ + 18, y + 40], fill="#FFFFFF")
+    return y + th
+
+
 def build_phone_preview():
-    W, H = 1080, 3800
+    W, H = 1080, 4800
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     f_title = font(SANS, 52)
@@ -165,8 +178,8 @@ def build_phone_preview():
         rounded(d, [pad, y, W - pad, y + height], radius=28, fill=SURFACE, outline=DIVIDER)
         return y
 
-    # 1) 안경 연결 / 매물 찾기 카드 (v1.1: 두 버튼 분리)
-    ch = 268
+    # 1) 안경 연결 / 매물 찾기 / 음성 제어 카드 (v1.2)
+    ch = 500
     card(y, ch)
     cx = pad + 32
     cy = y + 30
@@ -183,6 +196,28 @@ def build_phone_preview():
         d.text((bx + (btn_w - tw) / 2, by + 30), lab, font=f_btn2, fill="#FFFFFF")
     d.text((cx, by + 126), "마지막 스캔: 12-17 11:32 · 급매 후보 1건 · 단지 24곳 확인",
            font=f_small, fill=DIM)
+    cy = by + 176
+    d.line([cx, cy, W - pad - 32, cy], fill=DIVIDER, width=2)
+    cy += 26
+    switch_row(d, cx, cy, W - pad - 32 - cx, "안경 음성 제어", True)
+    cy += 62
+    for line in wrap_draw(
+            d,
+            "켜면 안경 한 번 탭이 음성 명령이 됩니다 · 말로: 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트",
+            font(SANS, 23), W - pad - 32 - cx):
+        d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
+        cy += 32
+    cy += 6
+    rounded(d, [cx, cy, W - pad - 32, cy + 84], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
+    lab = "음성 명령"
+    tw = d.textlength(lab, font=font(SANS, 32))
+    center = (cx + W - pad - 32) / 2
+    mx = center - (tw + 42) / 2
+    # 마이크 아이콘 (이모지 대신 직접 그린다 — 미리보기 폰트에 이모지가 없음)
+    rounded(d, [mx, cy + 22, mx + 16, cy + 48], radius=8, fill=PRIMARY)
+    d.line([mx + 8, cy + 48, mx + 8, cy + 58], fill=PRIMARY, width=3)
+    d.line([mx - 2, cy + 58, mx + 18, cy + 58], fill=PRIMARY, width=3)
+    d.text((mx + 30, cy + 22), lab, font=font(SANS, 32), fill=PRIMARY)
     y += ch + 26
 
     # 2) 조건 설정 카드
@@ -321,8 +356,8 @@ def build_phone_preview():
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
     y += ch + 26
 
-    # 7) 정보·후원 카드
-    ch = 300
+    # 7) 정보·후원·업데이트 카드
+    ch = 700
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "앱 정보 · 후원", font=f_card_title, fill=TEXT)
@@ -331,18 +366,39 @@ def build_phone_preview():
     lab = "카카오페이 후원 QR 열기"
     tw = d.textlength(lab, font=font(SANS, 30))
     d.text(((cx + inner_x2) / 2 - tw / 2, cy + 22), lab, font=font(SANS, 30), fill="#FFFFFF")
-    cy += 100
+    cy += 106
+
+    # v1.2: 업데이트 확인 · 안경 자동 펌업
+    d.text((cx, cy), "최신 버전 사용 중 (v1.2)", font=font(SANS, 28), fill=TEXT)
+    cy += 46
+    for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
+        rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
+        tw = d.textlength(lab, font=font(SANS, 30))
+        d.text(((cx + inner_x2) / 2 - tw / 2, cy + 22), lab, font=font(SANS, 30), fill=PRIMARY)
+        cy += 94
+    # 체크된 체크박스 + 라벨
+    d.rounded_rectangle([cx, cy + 4, cx + 36, cy + 40], radius=6, fill=PRIMARY)
+    d.line([cx + 8, cy + 22, cx + 16, cy + 31, cx + 29, cy + 13], fill="#FFFFFF", width=5)
+    d.text((cx + 50, cy), "연결 시 안경 자동 펌업", font=font(SANS, 26), fill=TEXT)
+    cy += 58
+    for line in wrap_draw(
+            d,
+            "릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. APK 는 폰 안에만 저장됩니다.",
+            font(SANS, 23), inner_x2 - cx):
+        d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
+        cy += 32
+    cy += 6
     for line in wrap_draw(
             d,
             "국토교통부 실거래가 공개시스템 Open API · 네이버 검색 Open API 만 사용합니다. 네이버 부동산·호갱노노는 긁지 않고 바로가기 링크만 제공합니다.",
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.1 (versionCode 2) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.2 (versionCode 3) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_1.png")
+    out = os.path.join(OUT, "preview_phone_v1_2.png")
     img.save(out)
     return out
 

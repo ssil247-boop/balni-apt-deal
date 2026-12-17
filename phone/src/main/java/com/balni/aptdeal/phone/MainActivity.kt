@@ -17,6 +17,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -31,12 +32,18 @@ import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.model.Sido
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.DealCodec
+import com.balni.aptdeal.shared.update.ReleaseInfo
+import com.balni.aptdeal.shared.update.UpdatePolicy
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val RC_MIC = 101
+    }
 
     private lateinit var prefs: Prefs
     private var suppressWrites = false
@@ -67,6 +74,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnTestAlert: Button
     private lateinit var btnScanNow: Button
 
+    // v1.2 — 업데이트·음성
+    private lateinit var updateBanner: TextView
+    private lateinit var updateStatusText: TextView
+    private lateinit var switchAutoPush: CheckBox
+    private lateinit var switchVoice: Switch
+    private lateinit var voiceHint: TextView
+    private val updater by lazy { UpdateManager(this, prefs) }
+
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             refreshRunningState()
@@ -84,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         requestRuntimePermissions()
         refreshRunningState()
         renderAlerts(prefs.lastAlerts)
+        checkForUpdate(showDialog = false)
     }
 
     private fun bindViews() {
@@ -112,6 +128,11 @@ class MainActivity : AppCompatActivity() {
         emptyResult = findViewById(R.id.emptyResult)
         btnTestAlert = findViewById(R.id.btnTestAlert)
         btnScanNow = findViewById(R.id.btnScanNow)
+        updateBanner = findViewById(R.id.updateBanner)
+        updateStatusText = findViewById(R.id.updateStatusText)
+        switchAutoPush = findViewById(R.id.switchAutoPush)
+        switchVoice = findViewById(R.id.switchVoice)
+        voiceHint = findViewById(R.id.voiceHint)
 
         areaGroup.check(R.id.areaAll)
         thresholdGroup.check(R.id.thr5)
@@ -149,6 +170,8 @@ class MainActivity : AppCompatActivity() {
         inputDataKey.setText(prefs.dataKey)
         inputNaverId.setText(prefs.naverId)
         inputNaverSecret.setText(prefs.naverSecret)
+        switchVoice.isChecked = prefs.voiceControlEnabled
+        switchAutoPush.isChecked = prefs.autoPushGlasses
         syncSidoChecks()
         updatePeriodHint()
         updateRegionSummary()
@@ -210,6 +233,8 @@ class MainActivity : AppCompatActivity() {
 
         wireGlassesToggle()
         wireToggle()
+        wireUpdateControls()
+        wireVoiceControls()
         btnTestAlert.setOnClickListener {
             DealMonitorService.sendTestAlert(this)
             Toast.makeText(this, "가상 급매 알림을 안경으로 보냅니다", Toast.LENGTH_SHORT).show()
@@ -252,6 +277,139 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, "매물 찾기를 시작합니다", Toast.LENGTH_SHORT).show()
             }
             btnToggle.postDelayed({ refreshRunningState() }, 400)
+        }
+    }
+
+    // ── v1.2: 업데이트 · 안경 펌업 · 음성 ────────────────────────────
+
+    private fun wireUpdateControls() {
+        btnCheckUpdateListener()
+        updateBanner.setOnClickListener { checkForUpdate(showDialog = true) }
+        findViewById<Button>(R.id.btnPushGlasses).setOnClickListener {
+            if (!DealMonitorService.isGlassesLinkOn()) {
+                Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            DealMonitorService.updateGlasses(this)
+            Toast.makeText(this, "안경 앱을 보냅니다 — 진행률은 상태줄에 표시됩니다", Toast.LENGTH_LONG).show()
+        }
+        switchAutoPush.setOnCheckedChangeListener { _, checked ->
+            prefs.autoPushGlasses = checked
+        }
+    }
+
+    private fun btnCheckUpdateListener() {
+        findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener { checkForUpdate(showDialog = true) }
+    }
+
+    private fun wireVoiceControls() {
+        switchVoice.setOnCheckedChangeListener { _, checked ->
+            prefs.voiceControlEnabled = checked
+            DealMonitorService.syncSettings(this)
+            Toast.makeText(
+                this,
+                if (checked) "안경 음성 제어 켬 — 안경 한 번 탭 = 음성 명령" else "안경 음성 제어 끔 — 한 번 탭 = 다음 알림",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        findViewById<Button>(R.id.btnVoiceCommand).setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), RC_MIC)
+                Toast.makeText(this, "마이크 권한을 허용한 뒤 다시 눌러 주세요", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            DealMonitorService.startVoice(this)
+            Toast.makeText(this, "말씀하세요 — 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 최신 릴리스 확인 — 앱을 열 때 조용히, 버튼을 누르면 결과 창까지 */
+    private fun checkForUpdate(showDialog: Boolean) {
+        updateStatusText.text = "업데이트 확인 중…"
+        updater.checkAsync(force = true) { result ->
+            if (isFinishing || isDestroyed) return@checkAsync
+            val remote = result.remote
+            updateStatusText.text = UpdatePolicy.phoneStatusText(
+                BuildConfig.VERSION_CODE,
+                BuildConfig.VERSION_NAME,
+                remote
+            )
+            val banner = UpdatePolicy.bannerText(BuildConfig.VERSION_CODE, remote)
+            updateBanner.text = banner
+            updateBanner.visibility = if (banner.isBlank()) View.GONE else View.VISIBLE
+            if (showDialog) showUpdateDialog(result)
+        }
+    }
+
+    private fun showUpdateDialog(result: UpdateManager.Check) {
+        val remote = result.remote
+        if (remote == null) {
+            AlertDialog.Builder(this)
+                .setTitle("업데이트 확인")
+                .setMessage(result.message)
+                .setPositiveButton("확인", null)
+                .show()
+            return
+        }
+        val phoneNewer = UpdatePolicy.isNewer(remote.versionCode, BuildConfig.VERSION_CODE)
+        val glassesBehind = prefs.glassesVersionCode < remote.versionCode
+        val builder = StringBuilder()
+        builder.append("현재 폰 v").append(BuildConfig.VERSION_NAME)
+            .append(" (versionCode ").append(BuildConfig.VERSION_CODE).append(")\n")
+        builder.append("릴리스 ").append(remote.displayVersion())
+            .append(" (versionCode ").append(remote.versionCode).append(")\n")
+        builder.append(UpdatePolicy.glassesVersionText(prefs.glassesVersionCode, prefs.glassesVersionName))
+        if (glassesBehind) builder.append(" → 새 안경 앱 있음")
+        builder.append("\n\n")
+        builder.append(if (phoneNewer) "새 폰 앱이 있습니다 — '폰 업데이트'를 누르면 내려받아 설치합니다." else "폰 앱은 최신입니다.")
+        remote.phoneApk?.let { builder.append("\n폰 APK ").append(mbText(it.size)) }
+        remote.glassesApk?.let { builder.append(" · 안경 APK ").append(mbText(it.size)) }
+        remote.publishedAt.take(10).takeIf { it.isNotBlank() }?.let { builder.append("\n게시 ").append(it) }
+
+        AlertDialog.Builder(this)
+            .setTitle("업데이트 확인")
+            .setMessage(builder.toString())
+            .setPositiveButton(if (phoneNewer) "폰 업데이트" else "폰 최신") { _, _ ->
+                if (phoneNewer) runPhoneUpdate()
+            }
+            .setNeutralButton("안경 펌업") { _, _ ->
+                if (!DealMonitorService.isGlassesLinkOn()) {
+                    Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
+                } else {
+                    DealMonitorService.updateGlasses(this)
+                }
+            }
+            .setNegativeButton("닫기", null)
+            .show()
+    }
+
+    private fun mbText(bytes: Long): String =
+        if (bytes <= 0L) "" else String.format(Locale.KOREA, "%.1fMB", bytes / 1024.0 / 1024.0)
+
+    /** 폰 앱 자체 업데이트 — 내려받아 SHA-256 확인 후 설치 화면을 연다 */
+    private fun runPhoneUpdate() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("폰 앱 업데이트")
+            .setMessage("새 버전 내려받는 중… 0%")
+            .setCancelable(false)
+            .setNegativeButton("취소", null)
+            .create()
+        dialog.show()
+        updater.downloadAsync(ReleaseInfo.PHONE_ASSET, onProgress = { sent, total ->
+            runOnUiThread { dialog.setMessage(UpdatePolicy.downloadProgressText(sent, total)) }
+        }) { download ->
+            dialog.dismiss()
+            if (!download.ok || download.file == null) {
+                Toast.makeText(this, download.message, Toast.LENGTH_LONG).show()
+                return@downloadAsync
+            }
+            val error = updater.install(download.file)
+            if (error == null) {
+                Toast.makeText(this, "설치 화면에서 '설치'를 눌러 주세요", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+                if (!updater.canInstallPackages()) updater.openInstallPermissionSettings()
+            }
         }
     }
 
@@ -415,6 +573,13 @@ class MainActivity : AppCompatActivity() {
             message
         } else {
             "마지막 스캔: 없음"
+        }
+
+        // v1.2 — 음성 상태·펌업 진행률을 음성 안내줄에 그대로 보여 준다
+        voiceHint.text = when {
+            DealMonitorService.lastMessage.startsWith("음성") -> DealMonitorService.lastMessage
+            DealMonitorService.lastMessage.startsWith("안경 전송 중") -> DealMonitorService.lastMessage
+            else -> getString(R.string.hint_voice)
         }
     }
 

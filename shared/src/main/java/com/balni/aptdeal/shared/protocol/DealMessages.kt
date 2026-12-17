@@ -14,8 +14,9 @@ import java.time.format.DateTimeFormatter
 /**
  * 폰 ↔ 안경 블루투스 SPP(JSON 한 줄) 프로토콜.
  *
- * 폰 → 안경: `deal`(급매 1건), `status`(스캔 상태), `clear`
- * 안경 → 폰: `hello`(연결 알림), `ack`(알림 확인), `next`(다음 알림 요청)
+ * 폰 → 안경: `deal`(급매 1건), `status`(스캔 상태), `clear`, `apk_start`/`apk_chunk`/`apk_end`(안경 앱 펌업)
+ * 안경 → 폰: `hello`(연결 알림), `ack`(알림 확인), `next`(다음 알림 요청),
+ *            `version_info`(안경 앱 버전 보고, v1.2), `apk_result`(펌업 수신·검증 결과, v1.2)
  */
 object Protocol {
     const val TYPE = "t"
@@ -43,6 +44,23 @@ object Protocol {
     const val COUNT = "n"
     const val MESSAGE = "msg"
 
+    // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
+    /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
+    const val VERSION = "ver"
+    const val VERSION_NAME = "verName"
+    const val APK_SIZE = "apkSize"
+    const val APK_CHUNKS = "apkN"
+    const val APK_INDEX = "apkIdx"
+    const val APK_DATA = "data"
+    const val APK_SHA = "apkSha"
+    const val APK_TARGET = "target"
+    const val OK = "ok"
+    /** v1.2 — 안경 음성 제어 설정·상태 */
+    const val VOICE_ENABLED = "voiceOn"
+    const val VOICE_STATE = "vState"
+    const val VOICE_CMD = "vCmd"
+    const val VOICE_TEXT = "vText"
+
     object MessageType {
         const val DEAL = "deal"
         const val STATUS = "status"
@@ -50,8 +68,71 @@ object Protocol {
         const val HELLO = "hello"
         const val ACK = "ack"
         const val NEXT = "next"
+
+        /** v1.2 — 안경이 접속 직후 자기 앱 버전을 알린다 */
+        const val VERSION_INFO = "version_info"
+        /** v1.2 — 폰이 안경 앱 APK 를 조각내어 보낸다 */
+        const val APK_START = "apk_start"
+        const val APK_CHUNK = "apk_chunk"
+        const val APK_END = "apk_end"
+        /** v1.2 — 안경이 받은 APK 의 SHA-256 검증 결과를 돌려준다 */
+        const val APK_RESULT = "apk_result"
+        /** v1.2 — 안경이 한 번 탭해서 음성 명령을 시작한다 */
+        const val VOICE_START = "voice_start"
+        /** v1.2 — 폰이 듣는 중/알아들음/오류 상태를 안경에 보여 준다 */
+        const val VOICE_STATUS = "voice_status"
+        /** v1.2 — 폰이 안경 음성 제어 켜기/끄기를 알린다 */
+        const val SETTINGS = "settings"
     }
 }
+
+/** 폰 → 안경: 안경 음성 제어 설정 (v1.2) */
+data class SettingsMessage(val voiceEnabled: Boolean = false)
+
+/** 폰 → 안경: 음성 인식 상태 — 듣는 중 / 알아들음 / 실패 */
+data class VoiceStatus(
+    val state: String = STATE_IDLE,
+    val command: String = "",
+    val text: String = ""
+) {
+    companion object {
+        const val STATE_IDLE = "idle"
+        const val STATE_LISTENING = "listening"
+        const val STATE_RECOGNIZED = "recognized"
+        const val STATE_ERROR = "error"
+
+        fun listening(text: String = "듣는 중...") = VoiceStatus(STATE_LISTENING, "", text)
+        fun recognized(command: String, text: String) = VoiceStatus(STATE_RECOGNIZED, command, text)
+        fun error(text: String) = VoiceStatus(STATE_ERROR, "", text)
+        fun idle() = VoiceStatus(STATE_IDLE, "", "")
+    }
+}
+
+/** 안경 앱이 보고하는 버전 (v1.2) */
+data class GlassesVersion(
+    val versionCode: Int = 0,
+    val versionName: String = ""
+)
+
+/** 폰이 보내는 APK 전송 시작 정보 */
+data class ApkStartInfo(
+    val totalSize: Long = 0L,
+    val totalChunks: Int = 0,
+    val sha256: String = "",
+    val versionCode: Int = 0,
+    val versionName: String = "",
+    val target: String = TARGET_GLASSES
+) {
+    companion object {
+        const val TARGET_GLASSES = "glasses"
+    }
+}
+
+/** `apk_chunk` 한 조각 — index 는 0부터, data 는 Base64 */
+data class ApkChunkInfo(val index: Int = 0, val data: String = "")
+
+/** 안경이 돌려주는 수신·검증 결과 */
+data class ApkResult(val ok: Boolean = false, val message: String = "")
 
 /** 급매 알림 1건 — 안경 HUD 에 그대로 그려지는 값들 */
 data class DealAlert(
@@ -209,12 +290,121 @@ object DealCodec {
     fun encodeAck(id: String): String =
         "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.ACK) + "," + q(Protocol.ID) + ":" + q(id) + "}"
 
+    // ── v1.2: 버전 교환 · 안경 앱 펌업(APK 조각 전송) ─────────────────────
+
+    fun encodeVersionInfo(version: GlassesVersion): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.VERSION_INFO) + "," +
+            q(Protocol.VERSION) + ":" + version.versionCode + "," +
+            q(Protocol.VERSION_NAME) + ":" + q(version.versionName) + "}"
+
+    fun decodeVersionInfo(line: String): GlassesVersion? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.VERSION_INFO) return null
+        return GlassesVersion(
+            versionCode = map.num(Protocol.VERSION).toInt(),
+            versionName = map.str(Protocol.VERSION_NAME)
+        )
+    }
+
+    fun encodeApkStart(info: ApkStartInfo): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.APK_START) + "," +
+            q(Protocol.APK_SIZE) + ":" + info.totalSize + "," +
+            q(Protocol.APK_CHUNKS) + ":" + info.totalChunks + "," +
+            q(Protocol.APK_SHA) + ":" + q(info.sha256) + "," +
+            q(Protocol.VERSION) + ":" + info.versionCode + "," +
+            q(Protocol.VERSION_NAME) + ":" + q(info.versionName) + "," +
+            q(Protocol.APK_TARGET) + ":" + q(info.target) + "}"
+
+    fun decodeApkStart(line: String): ApkStartInfo? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.APK_START) return null
+        return ApkStartInfo(
+            totalSize = map.num(Protocol.APK_SIZE).toLong(),
+            totalChunks = map.num(Protocol.APK_CHUNKS).toInt(),
+            sha256 = map.str(Protocol.APK_SHA),
+            versionCode = map.num(Protocol.VERSION).toInt(),
+            versionName = map.str(Protocol.VERSION_NAME),
+            target = map.str(Protocol.APK_TARGET).ifBlank { ApkStartInfo.TARGET_GLASSES }
+        )
+    }
+
+    fun encodeApkChunk(index: Int, base64: String): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.APK_CHUNK) + "," +
+            q(Protocol.APK_INDEX) + ":" + index + "," +
+            q(Protocol.APK_DATA) + ":" + q(base64) + "}"
+
+    fun encodeApkChunk(info: ApkChunkInfo): String = encodeApkChunk(info.index, info.data)
+
+    fun decodeApkChunk(line: String): ApkChunkInfo? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.APK_CHUNK) return null
+        return ApkChunkInfo(
+            index = map.num(Protocol.APK_INDEX).toInt(),
+            data = map.str(Protocol.APK_DATA)
+        )
+    }
+
+    fun encodeApkEnd(): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.APK_END) + "}"
+
+    fun encodeApkResult(result: ApkResult): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.APK_RESULT) + "," +
+            q(Protocol.OK) + ":" + result.ok + "," +
+            q(Protocol.MESSAGE) + ":" + q(result.message) + "}"
+
+    fun decodeApkResult(line: String): ApkResult? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.APK_RESULT) return null
+        val ok = when (val v = map[Protocol.OK]) {
+            is Boolean -> v
+            is String -> v.equals("true", ignoreCase = true)
+            else -> false
+        }
+        return ApkResult(ok = ok, message = map.str(Protocol.MESSAGE))
+    }
+
+    // ── v1.2: 안경 음성 제어 ────────────────────────────────────────
+
+    fun encodeVoiceStart(): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.VOICE_START) + "}"
+
+    fun encodeVoiceStatus(status: VoiceStatus): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.VOICE_STATUS) + "," +
+            q(Protocol.VOICE_STATE) + ":" + q(status.state) + "," +
+            q(Protocol.VOICE_CMD) + ":" + q(status.command) + "," +
+            q(Protocol.VOICE_TEXT) + ":" + q(status.text) + "}"
+
+    fun decodeVoiceStatus(line: String): VoiceStatus? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.VOICE_STATUS) return null
+        return VoiceStatus(
+            state = map.str(Protocol.VOICE_STATE).ifBlank { VoiceStatus.STATE_IDLE },
+            command = map.str(Protocol.VOICE_CMD),
+            text = map.str(Protocol.VOICE_TEXT)
+        )
+    }
+
+    fun encodeSettings(settings: SettingsMessage): String =
+        "{" + q(Protocol.TYPE) + ":" + q(Protocol.MessageType.SETTINGS) + "," +
+            q(Protocol.VOICE_ENABLED) + ":" + settings.voiceEnabled + "}"
+
+    fun decodeSettings(line: String): SettingsMessage? {
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
+        if (map.str(Protocol.TYPE) != Protocol.MessageType.SETTINGS) return null
+        val on = when (val v = map[Protocol.VOICE_ENABLED]) {
+            is Boolean -> v
+            is String -> v.equals("true", ignoreCase = true)
+            else -> false
+        }
+        return SettingsMessage(voiceEnabled = on)
+    }
+
     /** 수신 메시지 종류만 빠르게 */
     fun typeOf(line: String): String =
         Regex("\"t\"\\s*:\\s*\"([^\"]+)\"").find(line)?.groupValues?.get(1).orEmpty()
 
     fun decodeDeal(line: String): DealAlert? {
-        val map = MiniJson.parseObject(line) ?: return null
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
         if (map.str(Protocol.TYPE) != Protocol.MessageType.DEAL) return null
         val trades = map[Protocol.TRADES].asList().mapNotNull { node ->
             val m = node.asMap() ?: return@mapNotNull null
@@ -245,7 +435,7 @@ object DealCodec {
     }
 
     fun decodeStatus(line: String): ScanStatus? {
-        val map = MiniJson.parseObject(line) ?: return null
+        val map = runCatching { MiniJson.parseObject(line) }.getOrNull() ?: return null
         if (map.str(Protocol.TYPE) != Protocol.MessageType.STATUS) return null
         return ScanStatus(
             scanLabel = map.str(Protocol.SCAN_LABEL),

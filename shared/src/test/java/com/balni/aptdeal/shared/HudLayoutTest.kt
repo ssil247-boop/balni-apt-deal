@@ -143,4 +143,32 @@ class HudLayoutTest {
         assertTrue(all.contains("6.5%"))
         assertTrue(all.contains("낮음"))
     }
+
+    @Test
+    fun `음성 제어가 켜지면 바닥 안내줄이 음성 명령으로 바뀐다`() {
+        val off = HudLayoutEngine.build(DealAlert.sample(), width = 480, height = 480)
+        val on = HudLayoutEngine.build(DealAlert.sample(), voiceEnabled = true, width = 480, height = 480)
+        assertTrue(off.lines().any { it.contains("탭: 다음") })
+        assertTrue(on.lines().any { it.contains("탭: 음성 명령") })
+        // 바꿔도 글자가 화면을 넘지 않는다
+        for ((w, h) in sizes) {
+            for (detail in listOf(false, true)) {
+                val frame = HudLayoutEngine.build(
+                    longNameAlert,
+                    detail = detail,
+                    voiceEnabled = true,
+                    width = w,
+                    height = h
+                )
+                for (t in frame.texts) {
+                    if (t.align == com.balni.aptdeal.shared.hud.HudAlign.RIGHT) {
+                        assertTrue("$w x $h 음성 바닥줄 오른쪽 넘음: '${t.text}'", t.x <= w)
+                    } else {
+                        assertTrue("$w x $h 음성 바닥줄 넘음: '${t.text}'", t.x + t.estimatedWidth <= w + 1f)
+                    }
+                    assertTrue("$w x $h 음성 바닥줄 아래로: '${t.text}'", t.bottom <= h)
+                }
+            }
+        }
+    }
 }
