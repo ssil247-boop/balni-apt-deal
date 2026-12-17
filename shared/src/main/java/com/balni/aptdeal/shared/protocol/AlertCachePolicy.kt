@@ -1,5 +1,7 @@
 package com.balni.aptdeal.shared.protocol
 
+import com.balni.aptdeal.shared.calc.DealAnalyzer
+
 /**
  * 폰에 저장해 두는 **급매 후보 캐시**(`last_alerts`) 정리 규칙. (v1.6)
  *
@@ -10,30 +12,48 @@ package com.balni.aptdeal.shared.protocol
  * 그래서 v1.6 은
  *  · 캐시 형식 번호를 저장해 두고, 위치가 들어간 형식보다 낮으면 **캐시를 통째로 비운다**(새로 스캔 유도)
  *  · 읽을 때 위치가 빈 알림은 화면에 내보내지 않는다(배지 없는 카드가 남지 않게)
+ *
+ * v1.7 — 같은 이름 다른 동네 단지가 섞여 만들어진 "3억대 급매" 카드와, 알림 id 에 위치가 빠져 있던
+ * v1.6 캐시를 그대로 두면 새 스캔 결과와 다른 id 로 나란히 남는다. 그래서 형식을 한 단계 더 올려
+ * v1.6 이하 캐시는 한 번 비운다.
+ *
+ * v1.8 — 낙폭 상한을 40% → 25% 로 내리면서, v1.7 이하 캐시에는 25~39% 짜리 이상치 카드
+ * ("10억 → 6억")가 남아 있다. 형식을 4 로 올려 첫 실행 때 통째로 비우고, 읽을 때도
+ * 25% 이상 낙폭 알림은 화면으로 내보내지 않는다.
  */
 object AlertCachePolicy {
-
-    /** 위치(`loc`)가 들어간 캐시 형식 — v1.6 */
-    const val FORMAT_WITH_LOCATION = 2
-
-    /** 지금 앱이 쓰는 형식 */
-    const val FORMAT_CURRENT = FORMAT_WITH_LOCATION
 
     /** 형식 번호를 저장하기 전(≤v1.5) 캐시로 본다 */
     const val FORMAT_LEGACY = 1
 
+    /** 위치(`loc`)가 들어간 캐시 형식 — v1.6 */
+    const val FORMAT_WITH_LOCATION = 2
+
+    /** 동명이인 단지까지 분리한 캐시 형식 — 알림 id 에 위치 포함. v1.7 */
+    const val FORMAT_SPLIT_BY_DONG = 3
+
+    /** 낙폭 상한 25% 반영 — 25~39% 이상치 카드 정리. v1.8 */
+    const val FORMAT_DROP_CAP_25 = 4
+
+    /** 지금 앱이 쓰는 형식 */
+    const val FORMAT_CURRENT = FORMAT_DROP_CAP_25
+
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보는 위치 정보가 없어 지웠습니다 — 「지금 한 번 스캔」으로 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보는 위치 구분·낙폭 기준(25%)이 달라 지웠습니다 — 「지금 한 번 스캔」으로 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =
         alertCount > 0 && storedFormat < FORMAT_CURRENT
 
-    /** 화면에 내보내도 되는 알림 — 위치가 비면 카드 맨 윗줄이 사라지므로 버린다. */
-    fun keeps(alert: DealAlert): Boolean = alert.locationLine().isNotBlank()
+    /**
+     * 화면에 내보내도 되는 알림 — 위치가 비면 카드 맨 윗줄이 사라지고,
+     * 25% 이상 낙폭(이상치)은 v1.8 기준으로 다시 확인해도 나오면 안 된다.
+     */
+    fun keeps(alert: DealAlert): Boolean =
+        alert.locationLine().isNotBlank() && alert.diffPct < DealAnalyzer.MAX_ABNORMAL_DROP_PCT
 
-    /** 위치가 빈 알림을 걸러 낸 목록 */
+    /** 위치가 빈 알림·25% 이상 이상치를 걸러 낸 목록 */
     fun sanitize(alerts: List<DealAlert>): List<DealAlert> = alerts.filter { keeps(it) }
 
     /** 읽은 알림 중 버린 건수 — 저장값을 다시 쓸지 판단한다 */

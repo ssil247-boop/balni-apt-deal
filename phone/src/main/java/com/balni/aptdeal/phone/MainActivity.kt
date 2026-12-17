@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         bindViews()
-        // v1.6 — v1.5 이하에서 저장한 캐시(위치 없음·직거래 이상치 카드)를 먼저 정리한다
+        // v1.6 → v1.8 — 예전 캐시(위치 없음·직거래 이상치·25~39% 이상치 카드)를 먼저 정리한다
         val purged = prefs.migrateAlertCache()
         loadSettings()
         wireListeners()

@@ -160,14 +160,18 @@ object DealAnalyzer {
     const val DEFAULT_THRESHOLD_PCT: Double = 5.0
 
     /**
-     * **비정상 이상치**로 보는 낙폭(%). (v1.6)
+     * **비정상 이상치**로 보는 낙폭(%). (v1.6 → v1.8 25%)
      *
-     * 같은 단지·타입의 중위 거래가보다 이만큼 넘게 낮은 거래는 공유지분 매매·특수거래처럼
+     * 같은 단지·타입의 중위 거래가보다 이만큼(**25% 이상**) 낮은 거래는 공유지분 매매·특수거래·전세·오타처럼
      * 시세를 대표하지 않는 거래로 보고 기준가·급락 판정에서 뺀다.
      * (성실님 스크린샷: 두산 25평 9억 8,357만원 대비 8,900만원 = 91% 낮음,
      *  공작아파트 20평 6억 7,789만원 대비 8,400만원 = 87.6% 낮음 — 진짜 급매를 가리고 있었다.)
+     *
+     * v1.8 — 성실님 지적 「실거래가 40%급락이 말이되니」: 40% 선은 실제 아파트 급매(3~25%)보다
+     * 너무 넓어서 25~39% 짜리 10억→6억 같은 카드가 그대로 올라왔다. 상한을 25%로 내려
+     * **25% 이상 낙폭은 호가·실거래 급락 모두에서 제외**한다(24%까지 통과, 25%부터 제외).
      */
-    const val MAX_ABNORMAL_DROP_PCT: Double = 40.0
+    const val MAX_ABNORMAL_DROP_PCT: Double = 25.0
 
     /**
      * 해제 거래·직거래·면적 0·금액 0 은 기준가 계산에서 뺀다.
@@ -181,10 +185,11 @@ object DealAnalyzer {
         }
 
     /**
-     * 단지·타입 묶음 안에서 **중위 거래가보다 40% 넘게 낮은 단일 이상치**를 뺀다. (v1.6)
+     * 단지·타입 묶음 안에서 **중위 거래가보다 25% 이상 낮은 단일 이상치**를 뺀다. (v1.6 → v1.8 25%)
      *
      * 직거래 표기가 없는 공유지분·경매성 거래까지 막기 위한 방어선이다.
      * 표본이 1건이면 중위값이 기준이 될 수 없으므로 그대로 둔다.
+     * 경계 — 중위가의 76%인 24% 낙폭은 남기고, 75% 이하(25% 낙폭)부터 뺀다.
      */
     fun withoutAbnormalOutliers(records: List<TradeRecord>): List<TradeRecord> {
         if (records.size < 2) return records
@@ -196,7 +201,8 @@ object DealAnalyzer {
         }
         if (median <= 0L) return records
         val floor = (median * (100.0 - MAX_ABNORMAL_DROP_PCT) / 100.0).toLong()
-        return records.filter { it.dealAmountWon >= floor }
+        // 25% 이상 낙폭(금액 <= 중위가의 75%)은 제외 — 24% 경계는 남긴다
+        return records.filter { it.dealAmountWon > floor }
     }
 
     /** 필터로 뺀 건수 — 화면에 `직거래 3건·이상치 1건 제외` 로 알려 주기 위한 값 (v1.6) */

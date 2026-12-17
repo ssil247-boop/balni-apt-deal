@@ -18,6 +18,7 @@
     <string name="label_region">지역 (중복 선택)</string>
     <string name="label_area">평형 / 면적</string>
     <string name="label_threshold">급매 기준 (기준가 대비)</string>
+    <string name="hint_drop_cap">기준가 대비 25% 이상 낮은 거래·호가는 이상치(전세·오타·다른 단지)로 보고 제외합니다 · 실제 급매 3~24%만 알립니다</string>
     <string name="label_interval">자동 스캔 간격</string>
 
     <string name="label_data_key">data.go.kr 서비스키 (Decoding) — 필수</string>

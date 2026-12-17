@@ -18,7 +18,8 @@ import java.time.LocalDate
  * 성실님이 폰 앱(v1.5) 스크린샷으로 보여 준 두 사례가 재현·차단되는지 고정한다.
  *  1) 두산 25평형(59.94㎡) 최근 3개월 최저 8,900만원 — 직전 평균 9억 8,357만원 대비 91% 낮음
  *  2) 공작아파트 20평형(50.02㎡) 8,400만원 — 직전 평균 6억 7,789만원 대비 87.6% 낮음
- * 두 거래가 후보에서 빠지고, 같은 데이터에 있는 정상 5~25% 급락만 남아야 한다.
+ * 두 거래가 후보에서 빠지고, 같은 데이터에 있는 정상 5~24% 급락만 남아야 한다.
+ * v1.8 — 낙폭 상한을 40% → 25% 로 강화(25% 이상 제외, 24%까지 통과).
  */
 class DirectDealFilterTest {
 
@@ -152,7 +153,7 @@ class DirectDealFilterTest {
     // ── 3. 정상 범위 ────────────────────────────────────────────────
 
     @Test
-    fun `정상 5에서 25퍼센트 급락은 그대로 후보로 남는다`() {
+    fun `정상 5에서 24퍼센트 급락은 그대로 후보로 남는다`() {
         val records = listOf(
             // 5.2%
             record("A단지", 59.94, 50_000, "2026-08-10"),
@@ -162,33 +163,46 @@ class DirectDealFilterTest {
             record("B단지", 84.97, 100_000, "2026-08-10"),
             record("B단지", 84.97, 100_000, "2026-09-10"),
             record("B단지", 84.97, 88_000, "2026-12-02"),
-            // 25%
+            // 24% — v1.8 상한 바로 안쪽
             record("C단지", 134.9, 200_000, "2026-08-10"),
             record("C단지", 134.9, 200_000, "2026-09-10"),
-            record("C단지", 134.9, 150_000, "2026-12-02")
+            record("C단지", 134.9, 152_000, "2026-12-02")
         )
         val found = DealDropDetector.detect(records, window, thresholdPct = 5.0)
         assertEquals(setOf("A단지", "B단지", "C단지"), found.map { it.group.aptName }.toSet())
         val byName = found.associateBy { it.group.aptName }
         assertEquals(5.2, byName.getValue("A단지").dropPct, 0.05)
         assertEquals(12.0, byName.getValue("B단지").dropPct, 0.01)
-        assertEquals(25.0, byName.getValue("C단지").dropPct, 0.01)
-        assertEquals("직전 평균 20억원 대비 5억원(25%) 낮음", byName.getValue("C단지").summary())
-        assertEquals(WonFormat.format(500_000_000L), WonFormat.format(byName.getValue("C단지").dropWon))
-        assertEquals(1_500_000_000L, byName.getValue("C단지").recentLowWon)
+        assertEquals(24.0, byName.getValue("C단지").dropPct, 0.01)
+        assertEquals("직전 평균 20억원 대비 4억 8,000만원(24%) 낮음", byName.getValue("C단지").summary())
+        assertEquals(WonFormat.format(480_000_000L), WonFormat.format(byName.getValue("C단지").dropWon))
+        assertEquals(1_520_000_000L, byName.getValue("C단지").recentLowWon)
         assertEquals(0, DealAnalyzer.filterStats(records).total)
     }
 
     @Test
-    fun `40퍼센트 경계 - 39는 남고 40과 41은 빠진다`() {
+    fun `25퍼센트 경계 - 24는 남고 25와 26과 39는 빠진다`() {
         fun case(lowManWon: Long): List<TradeRecord> = listOf(
             record("D단지", 59.94, 100_000, "2026-08-10"),
             record("D단지", 59.94, 100_000, "2026-09-10"),
             record("D단지", 59.94, lowManWon, "2026-12-02")
         )
-        assertEquals(1, DealDropDetector.detect(case(61_000), window, thresholdPct = 5.0).size)   // 39%
-        assertTrue(DealDropDetector.detect(case(60_000), window, thresholdPct = 5.0).isEmpty())  // 40.0%
-        assertTrue(DealDropDetector.detect(case(59_000), window, thresholdPct = 5.0).isEmpty())  // 41%
+        assertEquals(1, DealDropDetector.detect(case(76_000), window, thresholdPct = 5.0).size)   // 24%
+        assertTrue(DealDropDetector.detect(case(75_000), window, thresholdPct = 5.0).isEmpty())  // 25.0%
+        assertTrue(DealDropDetector.detect(case(74_000), window, thresholdPct = 5.0).isEmpty())  // 26%
+        assertTrue(DealDropDetector.detect(case(61_000), window, thresholdPct = 5.0).isEmpty())  // 39%
+    }
+
+    @Test
+    fun `이상치 경계 - 중위가 대비 24퍼센트는 남고 25퍼센트는 뺀다`() {
+        fun recordsAt(lowManWon: Long) = listOf(
+            record("G단지", 59.94, 100_000, "2026-08-10"),
+            record("G단지", 59.94, 100_000, "2026-09-10"),
+            record("G단지", 59.94, lowManWon, "2026-12-02")
+        )
+        assertEquals(3, DealAnalyzer.withoutAbnormalOutliers(recordsAt(76_000)).size)  // 24% — 통과
+        assertEquals(2, DealAnalyzer.withoutAbnormalOutliers(recordsAt(75_000)).size)  // 25.0% — 제외
+        assertEquals(2, DealAnalyzer.withoutAbnormalOutliers(recordsAt(74_000)).size)  // 26% — 제외
     }
 
     @Test
@@ -212,7 +226,7 @@ class DirectDealFilterTest {
     // ── 4. 기준가 방어 ──────────────────────────────────────────────
 
     @Test
-    fun `가장 최근 거래가 40퍼센트 이상 이상치면 그 전 정상 거래를 기준가로 쓴다`() {
+    fun `가장 최근 거래가 25퍼센트 이상 이상치면 그 전 정상 거래를 기준가로 쓴다`() {
         val records = listOf(
             record("두산", 59.94, 99_000, "2026-09-01"),
             record("두산", 59.94, 98_000, "2026-11-01"),
@@ -242,7 +256,7 @@ class DirectDealFilterTest {
     fun `이상치 제거는 표본이 1건이면 아무것도 지우지 않는다`() {
         val one = listOf(record("F단지", 59.94, 8_900, "2026-12-01"))
         assertEquals(1, DealAnalyzer.withoutAbnormalOutliers(one).size)
-        // 표본 2건 — 중위값(평균)에서 40% 넘게 떨어진 쪽만 빠진다
+        // 표본 2건 — 중위값(평균)에서 25% 넘게 떨어진 쪽만 빠진다
         val two = listOf(record("F단지", 59.94, 100_000, "2026-08-01"), record("F단지", 59.94, 40_000, "2026-12-01"))
         assertEquals(1, DealAnalyzer.withoutAbnormalOutliers(two).size)
         val gentle = listOf(record("F단지", 59.94, 100_000, "2026-08-01"), record("F단지", 59.94, 70_000, "2026-12-01"))

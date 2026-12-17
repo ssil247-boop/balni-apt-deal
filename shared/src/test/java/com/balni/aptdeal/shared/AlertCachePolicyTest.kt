@@ -25,6 +25,25 @@ class AlertCachePolicyTest {
         assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_LEGACY, 0))
         // 형식 번호를 아직 저장하지 않았던 v1.5 이하도 옛 캐시로 본다
         assertEquals(AlertCachePolicy.FORMAT_LEGACY, 1)
+        // v1.7 — v1.6 캐시(형식 2, 알림 id 에 위치 없음)도 한 번 비운다
+        assertEquals(AlertCachePolicy.FORMAT_WITH_LOCATION, 2)
+        assertEquals(AlertCachePolicy.FORMAT_SPLIT_BY_DONG, 3)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_WITH_LOCATION, 2))
+        // v1.8 — 낙폭 상한 25%: v1.7 이하 캐시(형식 3 포함)를 첫 실행 때 모두 비운다
+        assertEquals(4, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SPLIT_BY_DONG, 1))
+    }
+
+    @Test
+    fun `25퍼센트 이상 낙폭 알림은 캐시에서도 내보내지 않는다`() {
+        val drop24 = DealAlert.sampleDrop().copy(id = "d-24", diffPct = 24.0)
+        val drop25 = DealAlert.sampleDrop().copy(id = "d-25", diffPct = 25.0)
+        val drop39 = DealAlert.sampleDrop().copy(id = "d-39", diffPct = 39.0)
+        assertTrue(AlertCachePolicy.keeps(drop24))
+        assertFalse(AlertCachePolicy.keeps(drop25))
+        assertFalse(AlertCachePolicy.keeps(drop39))
+        assertEquals(listOf("d-24"), AlertCachePolicy.sanitize(listOf(drop24, drop25, drop39)).map { it.id })
+        assertEquals(2, AlertCachePolicy.droppedCount(listOf(drop24, drop25, drop39)))
     }
 
     @Test

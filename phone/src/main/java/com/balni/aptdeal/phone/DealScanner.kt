@@ -118,7 +118,7 @@ class DealScanner(
         }
 
         val inWindow = DealAnalyzer.withinWindow(records, window)
-        // v1.6 — 직거래·40% 이상 이상치를 몇 건 뺐는지 폰 결과줄에 알려 준다
+        // v1.6 → v1.8 — 직거래·25% 이상 이상치를 몇 건 뺐는지 폰 결과줄에 알려 준다
         val filterNote = DealAnalyzer.filterStats(inWindow).note()
         val groups = DealAnalyzer.select(DealAnalyzer.group(inWindow), band)
             .sortedByDescending { g -> g.sortedDesc.firstOrNull()?.dealDate ?: LocalDate.MIN }
@@ -135,8 +135,8 @@ class DealScanner(
                 val prices = NaverBlogParser.pricesForArea(snippets, group.excluUseAr, pyeong) ?: emptyList()
                 val benchmark = DealAnalyzer.benchmark(group.records) ?: continue
                 if (benchmark.priceWon <= 0L) continue
-                // v1.7 — 기준가 대비 40% 넘게 낮은 호가는 다른 단지·전세·오타로 보고 버린다.
-                //        (10억 단지에 3억 매물 → 호가에서 제외, 정상 5~25% 급매만 남긴다)
+                // v1.7 → v1.8 — 기준가 대비 25% 이상 낮은 호가는 다른 단지·전세·오타로 보고 버린다.
+                //        (10억 단지에 3억 매물 → 호가에서 제외, 정상 3~24% 급매만 남긴다)
                 val sanePrices = prices.filter { isPlausibleAsking(it, benchmark.priceWon) }
                 val asked = sanePrices.minOrNull() ?: continue
                 val candidate = DealAnalyzer.candidate(group, asked, thresholdPct) ?: continue
@@ -203,7 +203,7 @@ class DealScanner(
     private fun candidateKey(c: DealCandidate): String =
         "${c.location}|${c.aptName}|${c.areaInfo.typeLabel}"
 
-    /** 이 호가가 기준가 대비 이상하게 낮지 않은가 — 40% 이상 낙폭은 전세·오타·다른 단지로 본다. (v1.7) */
+    /** 이 호가가 기준가 대비 이상하게 낮지 않은가 — 25% 이상 낙폭은 전세·오타·다른 단지로 본다. (v1.7 → v1.8 25%) */
     private fun isPlausibleAsking(askingWon: Long, benchmarkWon: Long): Boolean {
         if (benchmarkWon <= 0L || askingWon <= 0L) return false
         val dropPct = (benchmarkWon - askingWon).toDouble() / benchmarkWon.toDouble() * 100.0

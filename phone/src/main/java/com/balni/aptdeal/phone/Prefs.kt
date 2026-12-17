@@ -142,6 +142,8 @@ class Prefs(context: Context) {
      * v1.6 — 앱을 열 때 한 번, 예전 버전에서 저장한 캐시를 정리한다.
      *
      * v1.4 이하 캐시에는 위치(`loc`)가 없고, 직거래·이상치로 만들어진 가짜 급락 카드도 들어 있다.
+     * v1.7 — v1.6 캐시도 알림 id 에 위치가 없고 동명이인 단지가 섞여 만들어졌으므로 함께 비운다.
+     * v1.8 — v1.7 이하 캐시에 남은 25~39% 이상치 카드도 형식 4 로 올려 함께 비운다.
      * 정리했으면 true — 화면에서 [AlertCachePolicy.PURGE_NOTICE] 를 보여 준다.
      */
     fun migrateAlertCache(): Boolean {

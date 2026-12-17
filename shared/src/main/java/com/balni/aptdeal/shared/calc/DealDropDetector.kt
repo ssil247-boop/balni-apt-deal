@@ -24,11 +24,12 @@ object DealDropDetector {
     const val MIN_PREVIOUS_SAMPLES = 2
 
     /**
-     * 급락 후보로 인정하는 **최대 낙폭**(%). 이보다 더 떨어진 거래는 공유지분·직거래·특수거래로 본다. (v1.6)
+     * 급락 후보로 인정하는 **최대 낙폭**(%). 이보다 더 떨어진 거래는 공유지분·직거래·특수거래로 본다. (v1.6 → v1.8 25%)
      *
      * 성실님 스크린샷의 `두산 25평 8,900만원`(직전 평균 9억 8,357만원 대비 91% 낮음),
      * `공작아파트 20평 8,400만원`(6억 7,789만원 대비 87.6% 낮음) 같은 거래가 진짜 5~15% 급매를
      * 모두 묻어 버려서, 이 선을 넘는 거래는 후보에서 빼고 '이상치'로 센다.
+     * v1.8 — 「실거래가 40%급락이 말이되니」: 상한을 25%로 내려 **25% 이상 낙폭은 제외**한다(24%까지 통과).
      */
     const val MAX_NORMAL_DROP_PCT: Double = DealAnalyzer.MAX_ABNORMAL_DROP_PCT
 
@@ -110,10 +111,11 @@ object DealDropDetector {
             if (previous.size < MIN_PREVIOUS_SAMPLES || recent.isEmpty()) continue
             val avg = previous.sumOf { it.dealAmountWon } / previous.size
             if (avg <= 0L) continue
-            // v1.6 — 직전 평균 대비 40% 넘게 떨어진 거래는 공유지분·특수거래로 보고 빼고,
-            //        남은 최근 거래로 다시 최저가를 찾는다(진짜 5~25% 급매가 살아나게).
+            // v1.6 → v1.8 — 직전 평균 대비 25% 이상 떨어진 거래는 공유지분·특수거래로 보고 빼고,
+            //        남은 최근 거래로 다시 최저가를 찾는다(진짜 3~24% 급매가 살아나게).
             val normalFloor = (avg * (100.0 - MAX_NORMAL_DROP_PCT) / 100.0).toLong()
-            val recentNormal = recent.filter { it.dealAmountWon >= normalFloor }
+            // 경계 — 24% 낙폭은 남기고, 25% 이상(금액 <= 평균의 75%)은 최근 거래에서도 뺀다
+            val recentNormal = recent.filter { it.dealAmountWon > normalFloor }
             if (recentNormal.isEmpty()) continue
             val lowRecord = recentNormal.minByOrNull { it.dealAmountWon } ?: continue
             val low = lowRecord.dealAmountWon

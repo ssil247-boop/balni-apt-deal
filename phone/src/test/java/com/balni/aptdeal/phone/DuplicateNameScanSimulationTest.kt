@@ -20,7 +20,7 @@ import java.time.LocalDate
  *  · `인천 미추홀구 주안동 두산`(3억대)과 `인천 서해구 청라동 두산`(10억대)이 한 단지로 합쳐져
  *    3억짜리 호가가 10억대 단지의 급매로 올라왔다.
  *  · 10억대 단지 글에 있던 `전세 3억`·`대출 2억` 을 매매 호가로 읽었다.
- *  · 호가 모드에는 40% 이상 낙폭을 막는 선이 없었다.
+ *  · 호가 모드에는 낙폭 상한이 없었다(v1.7에서 40% → v1.8에서 25%로 강화).
  */
 class DuplicateNameScanSimulationTest {
 
@@ -135,7 +135,7 @@ class DuplicateNameScanSimulationTest {
         assertFalse(blogs.queries.contains("두산 급매"))
     }
 
-    // ── 호가 모드 40% 이상 낙폭 차단 ─────────────────────────────────────
+    // ── 호가 모드 25% 이상 낙폭 차단 (v1.8: 40% → 25%) ─────────────────────
 
     private val cheongnaOnly = mapOf(
         "28275:202611" to listOf(record("두산", 59.94, 110_000, "2026-11-05", "청라동")),
@@ -176,20 +176,39 @@ class DuplicateNameScanSimulationTest {
     }
 
     @Test
-    fun `낙폭 40퍼센트 직전까지는 후보로 남는다`() {
-        // 10억 4,000만원 기준 6억 4,000만원 = 38.5% 낮음 (경계 안쪽)
+    fun `낙폭 24퍼센트까지는 후보로 남는다`() {
+        // 10억 4,000만원 기준 7억 9,040만원 = 24.0% 낮음 (v1.8 상한 바로 안쪽)
         val blogs = FakeBlogs(
-            mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평", "25평 6억 4,000만원 급매")))
+            mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평", "25평 7억 9,040만원 급매")))
         )
         val result = DealScanner(FakeTrades(cheongnaOnly), blogs, today)
             .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
         assertEquals(1, result.alerts.size)
-        assertEquals(640_000_000L, result.alerts.first().askingWon)
+        assertEquals(790_400_000L, result.alerts.first().askingWon)
+        assertEquals(24.0, result.alerts.first().diffPct, 0.01)
         assertTrue(result.alerts.first().diffPct < DealAnalyzer.MAX_ABNORMAL_DROP_PCT)
     }
 
     @Test
-    fun `40퍼센트 이상 낮은 호가는 같은 글의 정상 호가보다 우선하지 않는다`() {
+    fun `낙폭 25퍼센트와 26퍼센트와 39퍼센트 호가는 모두 제외한다`() {
+        // 기준 10억 4,000만원 — 25%·26%·39% 모두 v1.8 상한(25%) 이상이라 후보가 아니다
+        val cases = mapOf(
+            "25%" to "25평 7억 8,000만원 급매",       // 780,000,000 = 25.0%
+            "26%" to "25평 7억 6,960만원 급매",      // 769,600,000 = 26.0%
+            "39%" to "25평 6억 3,440만원 급매"       // 634,400,000 = 39.0%
+        )
+        for ((label, desc) in cases) {
+            val blogs = FakeBlogs(
+                mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평 급매", desc)))
+            )
+            val result = DealScanner(FakeTrades(cheongnaOnly), blogs, today)
+                .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
+            assertTrue("$label 낙폭은 제외되어야 한다", result.alerts.isEmpty())
+        }
+    }
+
+    @Test
+    fun `25퍼센트 이상 낮은 호가는 같은 글의 정상 호가보다 우선하지 않는다`() {
         // 같은 글에 3억(70%)과 9억(13.5%)이 있으면 9억으로 판정한다
         val blogs = FakeBlogs(
             mapOf(
