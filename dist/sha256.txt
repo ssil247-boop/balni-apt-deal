@@ -1,2 +1,2 @@
-cf31bd87fe97f944666fcb40b9ff9e9708e027f4374479e1b2fb4c832cecb168  balni-apt-deal-phone-debug.apk
-c8b32066cb33351456c7be566bd6f02ee42895961ece367f5e083889206548d8  balni-apt-deal-glasses-debug.apk
+519ac0fdd4696ad977fa8987584f3669a109368ff4d694a29aab11ff531d7742  balni-apt-deal-phone-debug.apk
+bf1d7da44666e43ce992046cecbf2e015fb58f6851cc7d082637903f7013b9bc  balni-apt-deal-glasses-debug.apk

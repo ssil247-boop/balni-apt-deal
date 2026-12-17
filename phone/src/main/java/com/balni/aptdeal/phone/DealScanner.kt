@@ -191,7 +191,8 @@ class DealScanner(
     private fun withRegion(record: TradeRecord, region: Region): TradeRecord =
         if (record.regionName.isNotBlank()) record else record.copy(regionName = region.fullName)
 
-    private fun buildMessage(        candidates: List<DealCandidate>,
+    private fun buildMessage(
+        candidates: List<DealCandidate>,
         groupCount: Int,
         thresholdPct: Double,
         quoteMode: Boolean,
