@@ -105,7 +105,7 @@ class AlertCachePolicyTest {
     @Test
     fun `안내 문구는 다시 스캔하도록 이끈다`() {
         assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("지금 한 번 스캔"))
-        // v1.12 — 무엇을 다시 찾는지(공인중개사가 쓴 단일 매매 글)를 그대로 알려 준다
-        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("공인중개사가 쓴 단일 매매 글"))
+        // v1.12 → v1.13 — 무엇을 다시 찾는지(공인중개사·직거래 단일 매매 글)를 그대로 알려 준다
+        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("공인중개사·직거래 단일 매매 글"))
     }
 }

@@ -61,7 +61,7 @@ class V112AgencyScanTest {
 
     private fun blogs(vararg posts: BlogSnippet) = FakeBlogs(
         mapOf(
-            "청라동 청라자이 급매" to posts.toList(),
+            "청라동 청라자이 급매 부동산" to posts.toList(),
             "청라동 청라자이 실거주 후기" to emptyList()
         )
     )
@@ -103,7 +103,7 @@ class V112AgencyScanTest {
     }
 
     @Test
-    fun `일반 블로거의 시세 글은 중개소 글이 아니라서 빠진다`() {
+    fun `일반 블로거의 시세 글은 빠지고 명확한 단일 매물 글은 v113부터 직거래로 통과한다`() {
         val result = scan(
             listOf(
                 post(
@@ -114,12 +114,18 @@ class V112AgencyScanTest {
                 post(
                     "청라자이 34평 급매",
                     "34평 8억 5,000만원",
-                    blogger = "청라주민"
+                    blogger = "청라주민",
+                    link = "https://blog.naver.com/balni/direct"
                 )
             )
         )
-        assertTrue("개인·시세 블로그 글로 후보가 나왔다: ${result.alerts.map { it.askingWon }}", result.alerts.isEmpty())
-        assertTrue(result.message.contains("중개소 글 아님"))
+        // v1.13 — 개인 직거래 제한 해제: 단지명 + 평형 + 매매 호가 1건이 확인되면 통과한다
+        assertEquals(1, result.alerts.size)
+        val alert = result.alerts.first()
+        assertEquals("", alert.agency)
+        assertEquals("직거래", alert.platform)
+        assertEquals("https://blog.naver.com/balni/direct", alert.sourceUrl)
+        assertTrue(result.message.contains("실거래·급매 모음 글"))
     }
 
     // ── 2. 10% 이상 급매 오탐 vs 실제 단일 급매 ─────────────────────
@@ -225,18 +231,19 @@ class V112AgencyScanTest {
                 post("청라자이 34평 시세", "34평 9억 1,000만원", blogger = "부동산재테크")
             )
         )
-        assertTrue(result.message.contains("중개소 글 아님"))
+        assertTrue("무엇이 단일 매물 글이 아닌지 안 보임: ${result.message}", result.message.contains("단일 매물 글 아님"))
         assertTrue(result.message.contains("실거래·급매 모음 글"))
         assertFalse(result.message.contains("10% 이상·급매 키워드 정밀검증 0건"))
     }
 
     @Test
-    fun `급매 후보가 없을 때는 중개소 글을 찾는다는 안내를 준다`() {
-        val result = scan(listOf(post("청라자이 34평 급매", "34평 9억 8,000만원", blogger = "청라주민")))
+    fun `급매 후보가 없을 때는 공인중개사·직거래 단일 매매 글을 찾는다는 안내를 준다`() {
+        // 평형·층·동 표시가 없어 단일 매물 글로 인정되지 않는 개인 글
+        val result = scan(listOf(post("청라자이 급매", "8억 5,000만원", blogger = "청라주민")))
         assertTrue(result.alerts.isEmpty())
         assertTrue(
             "안내 문구가 부정확: ${result.message}",
-            result.message.contains("공인중개사가 쓴 단일 매매 글이 없습니다")
+            result.message.contains("공인중개사·직거래 단일 매매 글이 없습니다")
         )
         assertEquals(0, result.quoteCount)
         assertEquals(DealMode.QUOTE, result.alerts.firstOrNull()?.mode ?: DealMode.QUOTE)

@@ -70,7 +70,7 @@ class V110QuoteSourceTest {
 
     private fun blogs(posts: List<BlogSnippet>) = FakeBlogs(
         mapOf(
-            "청라동 청라자이 급매" to posts,
+            "청라동 청라자이 급매 부동산" to posts,
             "청라동 청라자이 실거주 후기" to listOf(
                 snippet("청라자이 실거주 후기", "역 5분 조용합니다. 주차 넉넉해요.", "20261201", "https://blog.naver.com/review/1")
             )

@@ -162,7 +162,7 @@ class V112StressSimulationTest {
                         )
                     )
                 }
-                texts["$umdNm $name 급매"] = posts
+                texts["$umdNm $name 급매 부동산"] = posts
                 texts["$umdNm $name 매매 공인중개사"] = posts
                 texts["$umdNm $name 실거주 후기"] = mutableListOf()
             }

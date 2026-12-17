@@ -246,26 +246,34 @@ class V112AgencyFilterTest {
     }
 
     @Test
-    fun `일반 블로거가 쓴 10퍼센트 급매 글은 중개소가 아니라서 탈락한다`() {
+    fun `v113부터 일반 블로거의 명확한 단일 매매 글은 직거래로 통과하고 모호한 개인 글은 탈락한다`() {
+        // v1.13 — 사용자 지시로 개인 직거래 제한을 풀었다: 단지명 + 평형/층/동 + 호가 1건이 확인되면 통과
         val personal = snippet(
             "청라자이 34평 급매 8억 8,000만원",
             "3층 매매 급매입니다",
             blogger = "청라주민"
         )
-        assertEquals(
-            AgencyListingFilter.Reason.NOT_AGENCY,
-            AgencyListingFilter.verifyPrice(personal, "청라자이", 84.97, 35, 880_000_000L, strict = true).reason
-        )
+        val verdict = AgencyListingFilter.verifyPrice(personal, "청라자이", 84.97, 35, 880_000_000L, strict = true)
+        assertTrue("명확한 개인 직거래 글이 막혔다: ${verdict.reason}", verdict.ok)
+        assertEquals("", verdict.agency)
+        assertEquals(AgencyListingFilter.PLATFORM_DIRECT, verdict.platform)
+        // 평형·층·동 표시가 없는 개인 글은 여전히 단일 매물 글로 인정하지 않는다
+        val vague = snippet("청라자이 8억 8,000만원", "문의 주세요", blogger = "청라주민")
+        assertFalse(AgencyListingFilter.isSingleSalePost(vague, "청라자이"))
+        assertFalse(AgencyListingFilter.verifyPrice(vague, "청라자이", 84.97, 35, 880_000_000L, strict = true).ok)
     }
 
     // ── ⑥ 캐시·카드·안경 JSON ────────────────────────────────────
 
     @Test
-    fun `10퍼센트 이상인데 중개소가 없는 호가 카드는 캐시에서도 내보내지 않는다`() {
-        val old = DealAlert.sample().copy(id = "old-12", diffPct = 12.0, agency = "")
+    fun `10퍼센트 이상인데 중개소도 직거래 표기도 없는 호가 카드는 캐시에서도 내보내지 않는다`() {
+        val old = DealAlert.sample().copy(id = "old-12", diffPct = 12.0, agency = "", platform = "")
         assertFalse(AlertCachePolicy.keeps(old))
         val verified = old.copy(id = "new-12", agency = "대박부동산")
         assertTrue(AlertCachePolicy.keeps(verified))
+        // v1.13 — 당근부동산·직거래로 검증된 단일 매물 카드는 통과
+        assertTrue(AlertCachePolicy.keeps(old.copy(id = "direct-12", platform = "직거래")))
+        assertTrue(AlertCachePolicy.keeps(old.copy(id = "daangn-12", platform = "당근부동산")))
         // 급락 카드는 중개소가 없어도 옵션을 켜면 보여 준다
         val drop = DealAlert.sampleDrop().copy(id = "drop-12", diffPct = 12.0, agency = "")
         assertTrue(AlertCachePolicy.keeps(drop, allowTradeDrops = true))

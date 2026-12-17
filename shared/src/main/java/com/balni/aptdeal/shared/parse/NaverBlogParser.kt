@@ -3,6 +3,7 @@ package com.balni.aptdeal.shared.parse
 import com.balni.aptdeal.shared.calc.WonFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToLong
 
 /** 네이버 블로그 검색 결과 한 건 (HTML 태그 제거 후) */
 data class BlogSnippet(
@@ -95,8 +96,15 @@ object NaverBlogParser {
     /** `24평` 처럼 평형을 적은 글 */
     private val AREA_IN_TEXT = Regex("\\d{1,3}\\s*평")
 
-    /** `8억 5,000만원` 처럼 금액을 적은 글 */
-    private val PRICE_IN_TEXT = Regex("\\d[\\d,]*\\s*억|\\d[\\d,]*\\s*만\\s*원?")
+    /**
+     * v1.13 — `34A`·`34B`·`84A`·`110A` 처럼 `평`·`㎡` 글자 없이 쓰는 **타입 표기**.
+     * 숫자 뒤에 영문 대문자/소문자 한 글자가 붙고 그 뒤로 숫자·영문이 이어지지 않는 것만 본다
+     * (`2026a` 같은 다른 글자·`15Pro` 같은 영문 낱말은 걸러진다).
+     */
+    private val AREA_TYPE_IN_TEXT = Regex("(?<!\\d)(\\d{1,3})\\s?([A-Za-z])(?![A-Za-z0-9])")
+
+    /** `8억 5,000만원`·`7.2억` 처럼 금액을 적은 글 */
+    private val PRICE_IN_TEXT = Regex("\\d[\\d,]*\\.?\\d*\\s*억|\\d[\\d,]*\\s*만\\s*원?")
 
     fun parseItems(json: String): List<BlogSnippet> {
         val root = MiniJson.parseObject(json) ?: return emptyList()
@@ -157,8 +165,8 @@ object NaverBlogParser {
         if (t.isBlank()) return false
         if (NON_LISTING_WORDS.any { t.contains(it, ignoreCase = true) }) return false
         if (NON_LISTING_LATIN.any { t.contains(it) }) return false
-        // 평형과 금액을 함께 적은 글은 구체적인 매물 글이다 ("역삼자이 34평 9억")
-        if (AREA_IN_TEXT.containsMatchIn(t) && PRICE_IN_TEXT.containsMatchIn(t)) return true
+        // 평형과 금액을 함께 적은 글은 구체적인 매물 글이다 ("역삼자이 34평 9억" · "34A 7.2억")
+        if (mentionsAnyArea(t) && PRICE_IN_TEXT.containsMatchIn(t)) return true
         return LISTING_CLUES.any { t.contains(it) }
     }
 
@@ -196,16 +204,24 @@ object NaverBlogParser {
 
         // 한 번의 스캔으로 읽는다 — "8억 5,000만" 을 억+만 따로 세어 두 번 잡?는 실수를 막기 위해
         //  ① 억(뒤에 만/천이 붙을 수 있음) ② 만원 단독  순서로 왼쪽부터 가장 길게 매칭한다.
+        //  v1.13 — `7.2억`·`6.7억` 같은 **소수점 억** 표기도 한 금액으로 읽는다.
+        //           (`7.2억` 의 `2억` 만 따로 잡지 않도록 소수점까지 한 덩어리로 매칭)
         val pattern = Regex(
-            "(?<![\\d,])(\\d{1,4})\\s*억(?:\\s*(\\d{1,4}(?:,\\d{3})*)\\s*(만|천)?)?" +
-                "|(?<![\\d,])(\\d{1,3}(?:,\\d{3})+|\\d{4,6})\\s*만\\s*원?"
+            "(?<![\\d.,])(\\d{1,4}(?:\\.\\d{1,3})?)\\s*억(?:\\s*(\\d{1,4}(?:,\\d{3})*)\\s*(만|천)?)?" +
+                "|(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+|\\d{4,6})\\s*만\\s*원?"
         )
         for (m in pattern.findAll(normalized)) {
             // v1.7 — 전세·보증금·대출 같은 금액은 매매 호가가 아니다
             if (isNonSaleAmount(normalized, m.range.first)) continue
             if (m.groupValues[1].isNotEmpty()) {
-                val eok = m.groupValues[1].toLongOrNull() ?: continue
-                var won = eok * 100_000_000L
+                val eokText = m.groupValues[1]
+                val eokWon = if ('.' in eokText) {
+                    val eok = eokText.toDoubleOrNull() ?: continue
+                    (eok * 100_000_000.0).roundToLong()
+                } else {
+                    (eokText.toLongOrNull() ?: continue) * 100_000_000L
+                }
+                var won = eokWon
                 val tailRaw = m.groupValues[2].replace(",", "")
                 if (tailRaw.isNotEmpty()) {
                     val tail = tailRaw.toLongOrNull() ?: 0L
@@ -306,9 +322,20 @@ object NaverBlogParser {
         if (text.length <= maxChars) text else text.substring(0, maxChars - 1).trimEnd() + "…"
 
     /**
+     * v1.13 — 글 안의 **타입 표기 숫자**(`34A`→34, `84B`→84, `110A/84㎡`→110·84).
+     * `평`·`㎡` 글자가 없어도 평형/면적 표기로 본다.
+     */
+    fun areaTypeNumbers(text: String): List<Int> =
+        AREA_TYPE_IN_TEXT.findAll(text).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+
+    /** 글에 `34A` 같은 타입 표기가 하나라도 있는가 (v1.13) */
+    fun hasAreaTypeNotation(text: String): Boolean = AREA_TYPE_IN_TEXT.containsMatchIn(text)
+
+    /**
      * 글 하나가 이 타입(평형/전용면적)을 언급하는지 — 같은 단지라도 **다른 평형 급매 글**을
      * 잘못 집어 비교하지 않도록 걸러 낸다.
-     *  예) 24평형 → 글에 "24평"·"23평"·"25평" 또는 "59㎡"·"59.92"
+     *  예) 24평형 → 글에 "24평"·"23평"·"25평" 또는 "59㎡"·"59.92" 또는 "24A"·"59A"
+     *  v1.13 — `34A`·`34B`·`84A`·`110A/84㎡` 처럼 `평`·`㎡` 가 붙지 않은 타입 표기도 인식한다.
      */
     fun mentionsArea(text: String, excluUseAr: Double, pyeong: Int): Boolean {
         if (text.isEmpty()) return false
@@ -322,13 +349,22 @@ object NaverBlogParser {
             val full = excluUseAr.toString()
             if (text.contains(full)) return true
         }
+        // v1.13 — 타입 표기(34A·84B·110A 등)도 해당 평형/면적으로 보정한다
+        for (n in areaTypeNumbers(text)) {
+            if (pyeong > 0 && n in (pyeong - 1)..(pyeong + 1)) return true
+            if (excluUseAr > 0.0) {
+                val m2 = Math.round(excluUseAr).toInt()
+                if (n == m2 || n == m2 - 1) return true
+            }
+        }
         return false
     }
 
-    /** 글에 어떤 평형이든(예: "24평", "84㎡") 언급됐는지 */
+    /** 글에 어떤 평형이든(예: "24평", "84㎡", "34A") 언급됐는지 */
     fun mentionsAnyArea(text: String): Boolean {
         if (text.isEmpty()) return false
         if (Regex("\\d{1,3}\\s*평").containsMatchIn(text)) return true
+        if (hasAreaTypeNotation(text)) return true
         return Regex("\\d{2,3}(\\.\\d+)?\\s*(㎡|m2|제곱)").containsMatchIn(text)
     }
 

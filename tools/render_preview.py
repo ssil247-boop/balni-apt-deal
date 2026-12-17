@@ -152,7 +152,7 @@ def switch_row(d, x, y, w, label, on, size=28):
     return y + th
 
 
-def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False):
+def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False, v113=False):
     W, H = 1080, 6600
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -363,31 +363,38 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
     ix = cx + 26
     iy = cy + 24
     # v1.5 — 카드 맨 윗줄 시·구·동 배지 (item_deal_card.xml 의 cardLocation)
-    loc = "인천 연수구 송도동"
+    # v1.13 — 실제 사례: 검단 호반써밋1차 34A 정남향 인기동 7.2억 급매 (당근부동산·직거래 표기)
+    loc = "인천 검단구 당하동" if v113 else "인천 연수구 송도동"
     lw = d.textlength(loc, font=font(SANS, 26)) + 32
     rounded(d, [ix, iy - 4, ix + lw, iy + 44], radius=12, fill="#EFF3F6", outline="#D8DEE6")
     d.text((ix + 16, iy + 4), loc, font=font(SANS, 26), fill=PRIMARY_DARK)
     iy += 56
-    d.text((ix, iy), "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
-    badge = "6.5% 낮음"
+    d.text((ix, iy), "호반써밋1차" if v113 else "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
+    badge = "16.3% 낮음" if v113 else "6.5% 낮음"
     bw = d.textlength(badge, font=font(SANS, 26)) + 32
     rounded(d, [inner_x2 - 26 - bw, iy - 4, inner_x2 - 26, iy + 44], radius=12, fill=TAG_LOW)
     d.text((inner_x2 - 26 - bw + 16, iy + 4), badge, font=font(SANS, 26), fill=PRIMARY)
     iy += 52
-    d.text((ix, iy), "35평형 · 84.97㎡ · 35평형(30평대)", font=font(SANS, 26), fill=DIM)
+    d.text((ix, iy), "35평형 · 84.97㎡ · 34A 타입(30평대)" if v113 else "35평형 · 84.97㎡ · 35평형(30평대)", font=font(SANS, 26), fill=DIM)
     iy += 46
-    d.text((ix, iy), "매물 7억 9,500만원", font=f_price, fill=TEXT)
+    d.text((ix, iy), "매물 7억 2,000만원" if v113 else "매물 7억 9,500만원", font=f_price, fill=TEXT)
     iy += 62
-    d.text((ix, iy), "2026.11.18 실거래 8억 5,000만원 대비 5,500만원(6.5%) 낮음",
-           font=font(SANS, 26), fill=PRIMARY)
+    compare_text = (
+        "2026.12.05 실거래 8억 6,000만원 대비 1억 4,000만원(16.3%) 낮음"
+        if v113 else "2026.11.18 실거래 8억 5,000만원 대비 5,500만원(6.5%) 낮음"
+    )
+    d.text((ix, iy), compare_text, font=font(SANS, 26), fill=PRIMARY)
     iy += 46
-    for line in wrap_draw(d, "실거주 후기: 지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다.",
-                          font(SANS, 26), inner_x2 - ix - 26):
+    review_text = "실거주 후기: 지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다."
+    for line in wrap_draw(d, review_text, font(SANS, 26), inner_x2 - ix - 26):
         d.text((ix, iy), line, font=font(SANS, 26), fill=DIM)
         iy += 36
     iy += 6
-    d.text((ix, iy), "최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원",
-           font=font(SANS, 23), fill=DIM)
+    trades_text = (
+        "최근 실거래: 2026.12.05 8억 6,000만원 · 2026.11.12 8억 6,000만원"
+        if v113 else "최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원"
+    )
+    d.text((ix, iy), trades_text, font=font(SANS, 23), fill=DIM)
     iy += 44
     bw2 = (inner_x2 - ix - 24) / 3
     for i, lab in enumerate(["네이버부동산", "호갱노노", "평면도·후기"]):
@@ -402,8 +409,13 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
     iy += 80
     # v1.10 — 바로가기 검색어 자리에 출처 줄 + [출처 글] 버튼을 그린다
-    if v110 or v112:
-        src = "청라대박부동산 작성 · 출처 글 2026.12.10 작성" if v112 else "출처 글 2026.12.10 작성"
+    if v110 or v112 or v113:
+        if v113:
+            src = "당근부동산 · 출처 글 2026.12.16 작성"
+        elif v112:
+            src = "청라대박부동산 작성 · 출처 글 2026.12.10 작성"
+        else:
+            src = "출처 글 2026.12.10 작성"
         f_src = font(SANS, 22)
         d.text((ix, iy + 12), src, font=f_src, fill=DIM)
         lab_src = "[출처 글]"
@@ -447,7 +459,44 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
         iy += 32
     y += ch + 26
 
-    if v112:
+    if v113:
+        # 6-2) v1.13 — 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색
+        ch = 1230
+        card(y, ch)
+        cy = y + 30
+        d.text((cx, cy), "v1.13 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색", font=f_card_title, fill=TEXT)
+        cy += 54
+        for line in wrap_draw(
+                d,
+                "「네이버블로그만 제한하지말고 구글·당근 등 다른 온라인 플랫폼 게시글도 검색해서 찾아」 · "
+                "「개인 직거래 제한도 두지마」 — 플랫폼을 가리지 않고 단지명 + 평형/층/동 + 매매 호가 1건을 확인합니다.",
+                font(SANS, 25), inner_x2 - cx):
+            d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+            cy += 34
+        cy += 16
+        rows = (
+            ("검색어 · 웹 보완", "`단지명 급매 부동산` + 카카오 웹 문서 검색(티스토리·카페·중개소 홈페이지·당근) 보조", "수정"),
+            ("34A · 84A · 7.2억", "평·㎡ 없는 타입 표기와 소수점 억(720,000,000원)을 정확히 인식", "수정"),
+            ("중개소 단일 매물", "ㅇㅇ부동산·공인중개사 상호 + 단일 호가 1건 · 시세·경매·뉴스·재테크·모음 글 제외", "유지"),
+            ("직거래·당근부동산", "상호가 없어도 단지명 + 평형/층/동 + 호가 1건 + 직거래·당근 표기면 통과", "추가"),
+            ("카드 출처줄", "중개소명이 없으면 「직거래 · 출처 글 …」 · 「당근부동산 · 출처 글 …」으로 표시", "추가"),
+            ("검색 키 자동 저장", "「지금 한 번 스캔」·「매물 찾기 시작」을 누르면 입력칸 키를 먼저 조용히 저장", "수정"),
+            ("급락 카드 문구", "키가 있을 때는 「실거래 급락(참고용 · 과거 거래 기준)」으로만 표시", "수정"),
+        )
+        for title, why, verdict in rows:
+            rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+            color = STOP if verdict == "제외" else PRIMARY
+            d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
+            tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+            rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                    fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+            d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+            for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+                d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+                break
+            cy += 124
+        y += ch + 26
+    elif v112:
         # 6-2) v1.12 — 공인중개사가 쓴 단일 매매 글만 · 10% 이상·급매 키워드 정밀 검증
         ch = 1060
         card(y, ch)
@@ -661,5 +710,6 @@ if __name__ == "__main__":
     print(build_phone_preview())
     print(build_phone_preview(version="1.10", version_code=11, out_name="preview_phone_v1_10.png", v110=True))
     print(build_phone_preview(version="1.12", version_code=13, out_name="preview_phone_v1_12.png", v112=True))
+    print(build_phone_preview(version="1.13", version_code=14, out_name="preview_phone_v1_13.png", v113=True))
     print(build_manual_dialog_preview())
     print(build_glasses_preview())

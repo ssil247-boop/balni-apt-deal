@@ -55,6 +55,8 @@ object Protocol {
     const val SOURCE_DATE = "srcDate"
     /** v1.12 — 이 호가를 적은 중개소 이름 — 예: `대박부동산` */
     const val AGENCY = "agency"
+    /** v1.13 — 중개소명이 없을 때의 출처 표기 — `당근부동산`·`직거래` */
+    const val PLATFORM = "platform"
 
     // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
     /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
@@ -178,7 +180,9 @@ data class DealAlert(
     /** v1.10 — 원문 글 작성일 `YYYY.MM.DD` (모르면 빈 문자열) */
     val sourceDate: String = "",
     /** v1.12 — 이 호가를 적은 중개소 이름 — 예: `대박부동산` (모르면 빈 문자열) */
-    val agency: String = ""
+    val agency: String = "",
+    /** v1.13 — 중개소명이 없을 때 카드 출처줄에 쓸 표기 — `당근부동산`·`직거래` (모르면 빈 문자열) */
+    val platform: String = ""
 ) {
     val isLower: Boolean get() = diffWon > 0L
 
@@ -225,10 +229,15 @@ data class DealAlert(
             sourceDate.isBlank() -> "출처 글 (작성일 미확인)"
             else -> "출처 글 $sourceDate 작성"
         }
+        // v1.13 — 중개소명이 없으면 `당근부동산`·`직거래` 같은 플랫폼 표기를 앞에 붙인다 (`당근부동산 · 출처 글 …`)
+        val author = when {
+            who.isNotBlank() -> "$who 작성"
+            else -> platform.trim()
+        }
         return when {
-            who.isBlank() -> source
-            source.isBlank() -> "$who 작성"
-            else -> "$who 작성 · $source"
+            author.isBlank() -> source
+            source.isBlank() -> author
+            else -> "$author · $source"
         }
     }
 
@@ -281,7 +290,8 @@ data class DealAlert(
                 location = c.location,
                 sourceUrl = c.sourceUrl,
                 sourceDate = c.sourceDate,
-                agency = c.agency
+                agency = c.agency,
+                platform = c.platform
             )
         }
 
@@ -380,6 +390,7 @@ object DealCodec {
         sb.append(q(Protocol.SOURCE_URL)).append(':').append(q(alert.sourceUrl)).append(',')
         sb.append(q(Protocol.SOURCE_DATE)).append(':').append(q(alert.sourceDate)).append(',')
         sb.append(q(Protocol.AGENCY)).append(':').append(q(alert.agency)).append(',')
+        sb.append(q(Protocol.PLATFORM)).append(':').append(q(alert.platform)).append(',')
         sb.append(q(Protocol.TRADES)).append(":[")
         alert.recentTrades.forEachIndexed { index, (date, price) ->
             if (index > 0) sb.append(',')
@@ -552,7 +563,8 @@ object DealCodec {
             location = map.str(Protocol.LOCATION),
             sourceUrl = map.str(Protocol.SOURCE_URL),
             sourceDate = map.str(Protocol.SOURCE_DATE),
-            agency = map.str(Protocol.AGENCY)
+            agency = map.str(Protocol.AGENCY),
+            platform = map.str(Protocol.PLATFORM)
         )
     }
 

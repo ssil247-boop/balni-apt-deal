@@ -73,8 +73,8 @@ class DuplicateNameScanSimulationTest {
     fun `같은 이름 두 단지가 각자 급매로 따로 올라온다`() {
         val blogs = FakeBlogs(
             mapOf(
-                "주안동 두산 급매" to listOf(snippet("주안동 두산 25평 급매", "25평 2억 9,000만원 급매입니다")),
-                "청라동 두산 급매" to listOf(snippet("청라동 두산 25평 급매", "25평 9억 8,000만원 급매입니다")),
+                "주안동 두산 급매 부동산" to listOf(snippet("주안동 두산 25평 급매", "25평 2억 9,000만원 급매입니다")),
+                "청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평 급매", "25평 9억 8,000만원 급매입니다")),
                 "주안동 두산 실거주 후기" to emptyList(),
                 "청라동 두산 실거주 후기" to emptyList()
             )
@@ -106,8 +106,8 @@ class DuplicateNameScanSimulationTest {
         val blogs = FakeBlogs(
             mapOf(
                 // 청라동 급매 글에는 3억짜리 호가가 없다 — 예전에는 주안동 글의 3억이 여기 붙었다
-                "청라동 두산 급매" to listOf(snippet("청라동 두산 25평", "25평 3억 급매")),
-                "주안동 두산 급매" to listOf(snippet("주안동 두산 25평", "25평 2억 9,000만원 급매"))
+                "청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평", "25평 3억 급매")),
+                "주안동 두산 급매 부동산" to listOf(snippet("주안동 두산 25평", "25평 2억 9,000만원 급매"))
             )
         )
         val result = DealScanner(FakeTrades(twoDongs), blogs, today)
@@ -123,17 +123,18 @@ class DuplicateNameScanSimulationTest {
     fun `급매 후기 검색어에 법정동이 들어간다`() {
         val blogs = FakeBlogs(
             mapOf(
-                "주안동 두산 급매" to listOf(snippet("주안동 두산 25평", "25평 2억 9,000만원 급매")),
-                "청라동 두산 급매" to listOf(snippet("청라동 두산 25평", "25평 9억 8,000만원 급매"))
+                "주안동 두산 급매 부동산" to listOf(snippet("주안동 두산 25평", "25평 2억 9,000만원 급매")),
+                "청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평", "25평 9억 8,000만원 급매"))
             )
         )
         DealScanner(FakeTrades(twoDongs), blogs, today).scan(listOf(michuhol, seohae), 6, AreaBand.ALL, 5.0)
 
-        assertTrue(blogs.queries.contains("주안동 두산 급매"))
-        assertTrue(blogs.queries.contains("청라동 두산 급매"))
+        // v1.13 — 검색어에 부동산이 붙는다 (`법정동 단지명 급매 부동산`)
+        assertTrue(blogs.queries.contains("주안동 두산 급매 부동산"))
+        assertTrue(blogs.queries.contains("청라동 두산 급매 부동산"))
         assertTrue(blogs.queries.contains("주안동 두산 실거주 후기"))
         // 동 이름 없이 단지명만 부르지 않는다
-        assertFalse(blogs.queries.contains("두산 급매"))
+        assertFalse(blogs.queries.contains("두산 급매 부동산"))
     }
 
     // ── 호가 모드 25% 이상 낙폭 차단 (v1.8: 40% → 25%) ─────────────────────
@@ -146,7 +147,7 @@ class DuplicateNameScanSimulationTest {
     @Test
     fun `10억 단지에 3억 호가가 잡히면 70퍼센트 낙폭이라 후보에서 뺀다`() {
         val blogs = FakeBlogs(
-            mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평 급매", "25평 3억 급매")))
+            mapOf("청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평 급매", "25평 3억 급매")))
         )
         val result = DealScanner(FakeTrades(cheongnaOnly), blogs, today)
             .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
@@ -158,7 +159,7 @@ class DuplicateNameScanSimulationTest {
     fun `전세 대출 금액이 섞인 글은 매매가만 보고 판정한다`() {
         val blogs = FakeBlogs(
             mapOf(
-                "청라동 두산 급매" to listOf(
+                "청라동 두산 급매 부동산" to listOf(
                     snippet("청라동 두산 25평", "25평 10억 매매 / 전세 3억 / 대출 2억")
                 )
             )
@@ -180,7 +181,7 @@ class DuplicateNameScanSimulationTest {
     fun `낙폭 24퍼센트까지는 후보로 남는다`() {
         // 10억 4,000만원 기준 7억 9,040만원 = 24.0% 낮음 (v1.8 상한 바로 안쪽)
         val blogs = FakeBlogs(
-            mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평", "25평 7억 9,040만원 급매")))
+            mapOf("청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평", "25평 7억 9,040만원 급매")))
         )
         val result = DealScanner(FakeTrades(cheongnaOnly), blogs, today)
             .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
@@ -200,7 +201,7 @@ class DuplicateNameScanSimulationTest {
         )
         for ((label, desc) in cases) {
             val blogs = FakeBlogs(
-                mapOf("청라동 두산 급매" to listOf(snippet("청라동 두산 25평 급매", desc)))
+                mapOf("청라동 두산 급매 부동산" to listOf(snippet("청라동 두산 25평 급매", desc)))
             )
             val result = DealScanner(FakeTrades(cheongnaOnly), blogs, today)
                 .scan(listOf(seohae), 6, AreaBand.ALL, 5.0)
@@ -213,7 +214,7 @@ class DuplicateNameScanSimulationTest {
         // 같은 글에 3억(70%)과 9억(13.5%)이 있으면 9억으로 판정한다
         val blogs = FakeBlogs(
             mapOf(
-                "청라동 두산 급매" to listOf(
+                "청라동 두산 급매 부동산" to listOf(
                     snippet("청라동 두산 25평", "25평 9억 급매입니다. 급한 집주인은 3억 이야기도 합니다")
                 )
             )

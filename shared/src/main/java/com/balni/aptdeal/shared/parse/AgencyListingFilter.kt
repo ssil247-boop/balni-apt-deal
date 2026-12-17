@@ -1,25 +1,30 @@
 package com.balni.aptdeal.shared.parse
 
 /**
- * v1.12 — **공인중개사(중개소)가 쓴 단일 아파트 매매글만** 급매 호가로 인정한다.
+ * v1.12 → v1.13 — **블로그·웹(온라인 플랫폼)의 단일 아파트 매매글**을 급매 호가로 인정한다.
  *
- * 성실님 지적:
- * 「부동산앱 매물결과를 블로그등에서 찾을때 과거 실거래된 가격을 매물로 등록하는 문제점이 있어.
- *   이러한 글을 매물로 찾을때는 하나의 아파트 매물만 매매한다는 글위주로 찾고 작성자가 ㅇㅇ부동산에서
- *   작성한것만 찾아. 그리고 10% 이상 급매는 오류일 가능성이 커.」
+ * 성실님 지적(v1.12): 「과거 실거래된 가격을 매물로 등록하는 문제」 · 「하나의 아파트 매물만 매매한다는 글」 ·
+ * 「작성자가 ㅇㅇ부동산에서 작성한 것만」 · 「10% 이상 급매는 오류일 가능성이 커」 ·
+ * 「급매·급급매 키워드 글도 조금 더 확인」.
+ * v1.13(사용자 지시): **네이버 블로그·티스토리·카카오 카페·중개소 홈페이지·당근부동산(daangn.com) 등
+ * 온라인 플랫폼을 가리지 않고** 찾되, 아래 검증은 그대로 엄격히 유지한다.
+ *  · **개인 직거래·당근부동산 글**도 단지명 + 평형/층/동 + 매매 호가 1건이 확인되고
+ *    실거래·시세·경매·뉴스·재테크 낱말이 없으면 후보로 통과시킨다.
  *
  * 그래서 세 가지를 본다.
- *  ① **작성자** — 블로그명/작성자가 실제 중개소인가 ([agencyName])
- *     · 통과: `청라대박부동산`, `행복공인중개사사무소`, `신화중개법인`
- *     · 차단: 개인 블로거, `부동산재테크`·`부동산시세` 같은 주제 블로그, 뉴스·분양·경매 홍보
- *  ② **글** — 과거 실거래가·시세 정리 글이 아닌, 한 단지 한 매매가의 매물 글인가 ([isSingleSalePost])
- *     · `실거래가`·`국토부`·`시세표`·`총정리`·`모음` 같은 낱말이 있으면 탈락
+ *  ① **작성자/출처** — 블로그명·작성자(또는 제목)가 실제 중개소인가 ([agencyName] / [sourceOf])
+ *     · 통과: `청라대박부동산`, `행복공인중개사사무소`, `신화중개법인`, `당근부동산`·`직거래` 단일 매물 글
+ *     · 차단: `부동산재테크`·`부동산시세` 같은 주제 블로그, 뉴스·분양·경매 홍보, 개인 시세 글
+ *     · `당근부동산`·`당근` 은 플랫폼 표기로 보고, 그와 함께 `ㅇㅇ부동산`·`공인중개사` 상호가 있으면 중개소 글로 본다
+ *  ② **글** — 과거 실거래가·시세 정리 글이 아닌, 한 단지 한 매매가의 매물 글인가 ([checkSingleSalePost])
+ *     · `실거래가`·`국토부`·`시세표`·`총정리`·`모음`·`경매` 같은 낱말이 있으면 탈락
  *     · 다른 아파트 이름이 함께 나오거나 매매 호가가 2건 이상 나열되면 탈락
- *  ③ **금액 문맥** — 그 금액이 `매매`·`급매`·`호가` 로 쓰였는가 ([priceRole])
+ *  ③ **금액 문맥** — 그 금액이 `매매`·`급매`·`호가`·`직거래` 로 쓰였는가 ([priceRole])
  *     · `실거래`·`시세`·`신고가`·`전세`·`대출` 문맥의 금액은 호가가 아니다
  *
  * 10% 이상 급매([STRICT_DISCOUNT_PCT])는 오류 가능성이 커서 [verifyPrice] 의 `strict` 검증을 한 번 더 통과해야 한다
- * — 작성자 표식이 **블로그명 자체**에 있어야 하고, 해당 단지명 + 평형/층/동 + 매매 호가 1건이 모두 확인돼야 한다.
+ * — 해당 단지명 + 평형/층/동 + 매매 호가 1건이 모두 확인돼야 한다.
+ * 비중개소(직거래·당근) 글은 할인율과 관계없이 항상 이 정밀 검증을 받는다.
  */
 object AgencyListingFilter {
 
@@ -52,7 +57,9 @@ object AgencyListingFilter {
     private val GENERIC_NAMES = listOf(
         "부동산", "아파트", "공인중개사", "중개", "중개사", "집", "우리동네", "동네", "오늘", "내일",
         "진짜", "그냥", "대한", "한국", "전국", "수도권", "서울", "경기", "인천", "부산", "대구",
-        "대전", "광주", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"
+        "대전", "광주", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주",
+        // v1.13 — 플랫폼 이름 자체는 중개소 상호로 보지 않는다 (`당근부동산`·`당근마켓`)
+        "당근", "당근마켓", "daangn", "Daangn"
     )
 
     /** 표식 뒤에 붙어도 상호로 봐 주는 조사·꼬리말 */
@@ -113,13 +120,75 @@ object AgencyListingFilter {
     fun isAgencyAuthor(author: String): Boolean = agencyName(author) != null
 
     /**
-     * 글의 작성 중개소 이름. 블로그명이 비어 있으면(웹 문서 검색 결과) 제목에서 한 번 더 찾는다.
-     * 중개소가 아니면 null.
+     * 글의 작성 중개소 이름. 블로그명이 비었거나(웹 문서 검색 결과) `당근부동산` 같은 플랫폼 표기뿐이면
+     * 제목에서 한 번 더 찾는다. 중개소가 아니면 null.
      */
     fun agencyOf(snippet: BlogSnippet): String? {
         agencyName(snippet.blogger)?.let { return it }
-        if (snippet.blogger.isBlank()) agencyName(snippet.title)?.let { return it }
+        if (snippet.blogger.isBlank() || isPlatformName(snippet.blogger)) {
+            agencyName(snippet.title)?.let { return it }
+        }
         return null
+    }
+
+    // ── ①-1 출처 플랫폼·직거래 판별 (v1.13) ───────────────────────────
+
+    /** 당근부동산 글의 출처 표시 */
+    const val PLATFORM_DAANGN = "당근부동산"
+
+    /** 중개소 이름이 없는 개인 직거래 글의 출처 표시 */
+    const val PLATFORM_DIRECT = "직거래"
+
+    /** 글 출처의 종류 */
+    enum class SellerKind { AGENCY, DAANGN, DIRECT }
+
+    /** 이 글이 어떤 출처(중개소·당근·직거래)로 통과했는지 */
+    data class ListingSource(
+        val agency: String = "",
+        val platform: String = "",
+        val kind: SellerKind = SellerKind.DIRECT
+    ) {
+        /** 카드에 보여 줄 이름 — 중개소가 있으면 중개소명, 없으면 `당근부동산`·`직거래` */
+        val label: String get() = agency.ifBlank { platform }
+    }
+
+    /** 블로그명이 플랫폼 이름(당근부동산·당근마켓) 자체인가 */
+    fun isPlatformName(name: String): Boolean {
+        val flat = normalize(name).replace(" ", "").lowercase()
+        if (flat.isEmpty()) return false
+        return flat == "당근" || flat == "당근부동산" || flat == "당근마켓" ||
+            flat.contains("daangn") || flat.startsWith("당근부동산") || flat.startsWith("당근마켓")
+    }
+
+    /** 글의 링크가 당근부동산(daangn.com)인가 */
+    fun isDaangnLink(link: String): Boolean =
+        link.contains("daangn.com", ignoreCase = true)
+
+    /**
+     * 글의 출처 플랫폼 표기 — `당근부동산`(링크가 daangn.com 이거나 글에 당근 표기가 있을 때),
+     * `직거래`(글에 직거래 표기가 있을 때), 아니면 빈 문자열.
+     */
+    fun platformOf(snippet: BlogSnippet): String {
+        if (isDaangnLink(snippet.link)) return PLATFORM_DAANGN
+        val all = snippet.blogger + " " + snippet.title + " " + snippet.description
+        if (isPlatformName(snippet.blogger) ||
+            all.contains("당근부동산") || all.contains("당근마켓") ||
+            all.contains("daangn.com", ignoreCase = true)
+        ) return PLATFORM_DAANGN
+        if (all.contains("직거래")) return PLATFORM_DIRECT
+        return ""
+    }
+
+    /**
+     * 글의 판매 출처 — 중개소(상호 확인) → 당근부동산 → 직거래(개인·단일 매물).
+     * 중개소 이름이 없어도 당근·직거래 글은 [isSingleSalePost] 의 단일 매물 조건을 통과하면 받아 준다.
+     */
+    fun sourceOf(snippet: BlogSnippet): ListingSource {
+        val agency = agencyOf(snippet)
+        val platform = platformOf(snippet)
+        if (agency != null) return ListingSource(agency = agency, platform = platform, kind = SellerKind.AGENCY)
+        if (platform == PLATFORM_DAANGN) return ListingSource(platform = PLATFORM_DAANGN, kind = SellerKind.DAANGN)
+        return ListingSource(platform = PLATFORM_DIRECT, kind = SellerKind.DIRECT)
     }
 
     // ── ② 과거 실거래·목록 글 걸러 내기 ────────────────────────────────
@@ -134,13 +203,16 @@ object AgencyListingFilter {
         "실거래가", "실거래 내역", "실거래내역", "실거래", "국토부", "국토교통부", "최근 거래",
         "거래 완료", "거래완료", "계약 완료", "계약완료", "매매 동향", "매매동향", "시세표",
         "총정리", "리스트", "모음", "TOP", "랭킹", "순위", "특집", "일람", "거래 내역", "거래내역",
-        "시세 정리", "시세정리", "매물 목록", "매물목록"
+        "시세 정리", "시세정리", "매물 목록", "매물목록",
+        // v1.13 — 경매·공매·재테크 글은 매물 글이 아니다
+        "경매", "공매", "재테크"
     )
 
     /** 10% 이상 정밀 검증에서 **추가로** 막는 낱말 — 시세·분석 글의 냄새 */
     private val STRICT_WORDS = listOf(
         "시세", "비교", "분석", "요약", "전망", "뉴스", "칼럼", "통계", "기획", "참고", "평균",
-        "신고가", "최고가", "직전가", "매매 동향", "매매동향", "정리해", "알아보"
+        "신고가", "최고가", "직전가", "매매 동향", "매매동향", "정리해", "알아보",
+        "경매", "공매", "재테크"
     )
 
     /** 다른 단지 이름을 찾는 꼬리표 — 흔한 아파트 브랜드만 본다. */
@@ -220,16 +292,43 @@ object AgencyListingFilter {
         }
     }
 
-    /** 한 단지·한 매매가의 매물 글인가 — 중개소 작성·실거래/목록 글 아님·다른 단지 없음·매매 호가 1건 이하. */
-    fun isSingleSalePost(snippet: BlogSnippet, aptName: String): Boolean {
-        if (agencyOf(snippet) == null) return false
+    /**
+     * 한 단지·한 매매가의 매물 글인지 검사한다. 통과면 null, 탈락이면 [Reason].
+     *
+     * v1.13 — 중개소 글이든 당근부동산·개인 직거래 글이든 **모든 온라인 플랫폼**을 후보로 보되,
+     *  · 공통 — 과거 실거래/목록 글 아님, 급매 낚시 글 아님, 다른 단지 없음, 매매 호가 1건 이하
+     *  · 비중개소(당근·직거래) — 단지명 + 평형/층/동 + 매매 호가 1건이 확인되고
+     *    시세·분석·경매·뉴스 같은 낱말이 없어야 한다.
+     */
+    fun checkSingleSalePost(snippet: BlogSnippet, aptName: String): String? {
         val text = snippet.text
-        if (text.isBlank()) return false
-        if (HISTORY_WORDS.any { text.contains(it, ignoreCase = it != "TOP") }) return false
-        if (isUrgentBaitPost(text)) return false
-        if (otherComplexNames(text, aptName).isNotEmpty()) return false
+        if (text.isBlank()) return Reason.HISTORY
+        if (HISTORY_WORDS.any { text.contains(it, ignoreCase = it != "TOP") }) return Reason.HISTORY
+        if (isUrgentBaitPost(text)) return Reason.URGENT_BAIT
+        if (otherComplexNames(text, aptName).isNotEmpty()) return Reason.MANY_COMPLEXES
         val listing = listingPrices(text)
-        return listing.size <= 1
+        if (listing.size > 1) return Reason.MANY_PRICES
+        val source = sourceOf(snippet)
+        if (source.kind == SellerKind.AGENCY) return null
+        // 비중개소(당근부동산·직거래)는 할인율과 무관하게 단일 매매 글 요건을 확인한다
+        if (STRICT_WORDS.any { text.contains(it) }) return Reason.STRICT_WORD
+        if (aptName.isNotBlank() && !containsName(text, aptName)) return Reason.NO_COMPLEX
+        if (!hasAnyUnitSignal(text)) return Reason.NO_UNIT
+        if (!hasSaleIntent(text)) return Reason.NO_SALE_INTENT
+        if (listing.size != 1) return Reason.NO_ASKING
+        return null
+    }
+
+    /** 한 단지·한 매매가의 매물 글인가 — 중개소 작성 또는 당근·직거래 단일 매매 글. */
+    fun isSingleSalePost(snippet: BlogSnippet, aptName: String): Boolean =
+        checkSingleSalePost(snippet, aptName) == null
+
+    /** 평형·면적·층·동 중 무엇이든 글에 있는가 (특정 타입과 무관한 일반 검사) */
+    fun hasAnyUnitSignal(text: String): Boolean {
+        if (NaverBlogParser.mentionsAnyArea(text)) return true
+        if (Regex("\\d{1,3}\\s*층").containsMatchIn(text)) return true
+        if (Regex("\\d{1,4}\\s*동").containsMatchIn(text)) return true
+        return false
     }
 
     // ── ③ 금액 문맥 ─────────────────────────────────────────────────
@@ -245,14 +344,17 @@ object AgencyListingFilter {
         "거래 완료", "거래완료", "계약 완료", "계약완료", "매매 동향", "매매동향", "시세표"
     )
 
-    /** 매매 호가 문맥 */
-    private val ASKING_WORDS = listOf("급매", "매매가", "매도가", "호가", "매물가", "매매", "매도", "매물")
+    /** 매매 호가 문맥 (v1.13 — 직거래·판매 글도 매매 호가 문맥으로 본다) */
+    private val ASKING_WORDS = listOf(
+        "급매", "매매가", "매도가", "호가", "매물가", "매매", "매도", "매물",
+        "직거래", "판매", "팝니다", "급처"
+    )
 
     /** 이 글자 뒤는 새 문맥으로 본다(다른 금액·괄호·줄바꿈·문장 끝). */
     private const val CONTEXT_BREAKS = "()[]{}·/\n,;:.!?~"
 
-    /** 금액처럼 보이는 덩어리 — 문맥을 볼 때 다른 금액 너머로 넘어가지 않게 자른다 */
-    private val PRICE_TOKEN = Regex("\\d[\\d,]*\\s*(억|만)")
+    /** 금액처럼 보이는 덩어리 — 문맥을 볼 때 다른 금액 너머로 넘어가지 않게 자른다 (v1.13 소수점 억 포함) */
+    private val PRICE_TOKEN = Regex("\\d[\\d,]*(?:\\.\\d+)?\\s*(?:억|만)")
 
     /** 금액 앞을 몇 자까지 볼지 */
     private const val BEFORE_CHARS = 24
@@ -287,11 +389,10 @@ object AgencyListingFilter {
             .map { it.priceWon }
             .distinct()
 
-    /** 금액 바로 앞에 평형·면적 표시가 있는가 */
+    /** 금액 바로 앞에 평형·면적 표시(평·㎡·34A 같은 타입 표기)가 있는가 */
     private fun hasAreaBefore(text: String, span: NaverBlogParser.PriceSpan): Boolean {
         val before = text.substring(maxOf(0, span.start - AREA_LOOKBACK), span.start)
-        if (Regex("\\d{1,3}\\s*평").containsMatchIn(before)) return true
-        return Regex("\\d{2,3}(\\.\\d+)?\\s*(㎡|m2|제곱)").containsMatchIn(before)
+        return NaverBlogParser.mentionsAnyArea(before)
     }
 
     /** 금액 앞 평형 표시를 찾아볼 거리 */
@@ -350,21 +451,23 @@ object AgencyListingFilter {
 
     // ── ②+③ 묶은 판정 ───────────────────────────────────────────────
 
-    /** 판정 결과 — 통과 여부, 작성 중개소, 근거(탈락 사유) */
+    /** 판정 결과 — 통과 여부, 작성 중개소(또는 플랫폼 표기), 근거(탈락 사유) */
     data class Verdict(
         val ok: Boolean,
         val agency: String = "",
-        val reason: String = ""
+        val reason: String = "",
+        /** v1.13 — 중개소명이 없을 때 카드 출처줄에 쓸 표기 (`당근부동산`·`직거래`) */
+        val platform: String = ""
     ) {
         companion object {
-            fun pass(agency: String) = Verdict(true, agency, "")
+            fun pass(agency: String, platform: String = "") = Verdict(true, agency, "", platform)
             fun fail(reason: String) = Verdict(false, "", reason)
         }
     }
 
     /** 탈락 사유 문구 — 화면·테스트에서 같은 말을 쓴다 */
     object Reason {
-        const val NOT_AGENCY = "중개소가 쓴 글이 아님"
+        const val NOT_AGENCY = "중개소·직거래 단일 매물 글이 아님"
         const val HISTORY = "과거 실거래·시세 정리 글"
         const val MANY_COMPLEXES = "여러 단지가 함께 나온 목록 글"
         const val MANY_PRICES = "매매 호가가 2건 이상 나열됨"
@@ -389,7 +492,7 @@ object AgencyListingFilter {
         askingWon: Long,
         strict: Boolean
     ): Verdict {
-        val agency = agencyOf(snippet) ?: return Verdict.fail(Reason.NOT_AGENCY)
+        val source = sourceOf(snippet)
         val text = snippet.text
         if (text.isBlank()) return Verdict.fail(Reason.HISTORY)
         if (HISTORY_WORDS.any { text.contains(it, ignoreCase = it != "TOP") })
@@ -406,19 +509,22 @@ object AgencyListingFilter {
         val role = priceRole(text, span)
         if (role == PriceRole.NON_ASKING) return Verdict.fail(Reason.NO_ASKING)
 
-        if (!strict) {
+        val agency = source.agency
+        // 비중개소(당근부동산·직거래) 글은 할인율과 상관없이 단일 매매 글 정밀 검증을 받는다 (v1.13)
+        val needsStrict = strict || source.kind != SellerKind.AGENCY
+        if (!needsStrict) {
             // 1차 — 매매가 아닌 문맥만 아니면 통과
-            return Verdict.pass(agency)
+            return Verdict.pass(agency, source.platform)
         }
 
-        // 2차 정밀 검증 (10% 이상)
+        // 2차 정밀 검증 (10% 이상 · 급매 키워드 · 비중개소 단일 매물)
         if (STRICT_WORDS.any { text.contains(it) }) return Verdict.fail(Reason.STRICT_WORD)
         if (aptName.isNotBlank() && !containsName(text, aptName))
             return Verdict.fail(Reason.NO_COMPLEX)
         if (!hasUnitSignal(text, excluUseAr, pyeong)) return Verdict.fail(Reason.NO_UNIT)
         if (!hasSaleIntent(text)) return Verdict.fail(Reason.NO_SALE_INTENT)
         if (role != PriceRole.ASKING) return Verdict.fail(Reason.NO_ASKING)
-        return Verdict.pass(agency)
+        return Verdict.pass(agency, source.platform)
     }
 
     // ── 잔심부 ────────────────────────────────────────────────────
@@ -430,9 +536,10 @@ object AgencyListingFilter {
         return squeeze(text).contains(name, ignoreCase = true)
     }
 
-    /** 평형·면적·층·동 중 하나라도 글에 있는가 */
+    /** 평형·면적·층·동 중 하나라도 글에 있는가 (v1.13 — 34A 같은 타입 표기도 포함) */
     fun hasUnitSignal(text: String, excluUseAr: Double, pyeong: Int): Boolean {
         if (NaverBlogParser.mentionsArea(text, excluUseAr, pyeong)) return true
+        if (NaverBlogParser.hasAreaTypeNotation(text)) return true
         if (Regex("\\d{1,3}\\s*평").containsMatchIn(text)) return true
         if (Regex("\\d{2,3}(\\.\\d+)?\\s*(㎡|m2|제곱)").containsMatchIn(text)) return true
         if (Regex("\\d{1,3}\\s*층").containsMatchIn(text)) return true
@@ -440,9 +547,9 @@ object AgencyListingFilter {
         return false
     }
 
-    /** 매매한다는 표시 — `매매`·`급매`·`매도`·`호가` */
+    /** 매매한다는 표시 — `매매`·`급매`·`매도`·`호가`·`직거래`·`판매` (v1.13) */
     fun hasSaleIntent(text: String): Boolean =
-        listOf("매매", "급매", "매도", "호가", "내놓").any { text.contains(it) }
+        listOf("매매", "급매", "매도", "호가", "내놓", "직거래", "판매", "팝니다", "급처").any { text.contains(it) }
 
     /** 띄어쓰기만 없앤 비교용 문자열 — `·` 같은 구분자는 남겨 다른 단지를 가른다 */
     internal fun squeeze(text: String): String =

@@ -137,7 +137,7 @@ class V110StressSimulationTest {
                         )
                     )
                 }
-                texts["청라동 $name 급매"] = posts
+                texts["청라동 $name 급매 부동산"] = posts
                 texts["청라동 $name 실거주 후기"] = listOf(
                     BlogSnippet(
                         title = "$name 실거주 후기",

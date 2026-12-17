@@ -63,7 +63,7 @@ object AlertCachePolicy {
 
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보(중개소 확인 전·과거 실거래가·출처 없는 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 공인중개사가 쓴 단일 매매 글만 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보(중개소 확인 전·과거 실거래가·출처 없는 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 공인중개사·직거래 단일 매매 글만 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =
@@ -74,7 +74,8 @@ object AlertCachePolicy {
      *  · 위치가 비면 카드 맨 윗줄이 사라진다
      *  · 25% 이상 낙폭(이상치)은 다시 확인해도 나오면 안 된다
      *  · 실거래 급락 카드는 옵션을 켠 경우에만 보여 준다 (기본 꺼짐·v1.9)
-     *  · 10% 이상 급매인데 작성 중개소가 없는 호가 카드는 오탐 가능성이 커서 내보내지 않는다 (v1.12)
+     *  · 10% 이상 급매인데 작성 중개소도 없고 당근·직거래 검증 표기(`platform`)도 없는 호가 카드는
+     *    오탐 가능성이 커서 내보내지 않는다 (v1.12 → v1.13: 직거래·당근 단일 매물은 `platform` 으로 통과)
      */
     fun keeps(alert: DealAlert, allowTradeDrops: Boolean = false): Boolean {
         if (alert.locationLine().isBlank()) return false
@@ -82,7 +83,7 @@ object AlertCachePolicy {
         if (alert.mode == DealMode.TRADE_DROP && !allowTradeDrops) return false
         if (alert.mode == DealMode.QUOTE &&
             alert.diffPct >= AgencyListingFilter.STRICT_DISCOUNT_PCT &&
-            alert.agency.isBlank()
+            alert.agency.isBlank() && alert.platform.isBlank()
         ) return false
         return true
     }

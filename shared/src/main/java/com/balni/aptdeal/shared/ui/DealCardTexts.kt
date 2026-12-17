@@ -32,10 +32,19 @@ object DealCardTexts {
      */
     fun source(alert: DealAlert): String = alert.sourceLine()
 
-    /** 실거주 후기 — 없으면 왜 없는지 알려 준다 */
-    fun review(alert: DealAlert): String = alert.review.ifBlank {
-        if (alert.isDrop) "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)"
-        else "실거주 후기 없음 (네이버·카카오 키를 넣으면 자동 요약)"
+    /**
+     * 실거주 후기 — 없으면 왜 없는지 알려 준다.
+     * v1.13 — 검색 키가 있어도 실거래 급락 카드는 후기가 없어 `호가·후기 키가 없어…` 문구가 잘못 뜨던 문제를 고쳤다.
+     *         키가 있을 때는 `실거래 급락(참고용 · 과거 거래 기준)`으로만 표시하고,
+     *         키가 정말 없을 때만 키 안내 문구를 쓴다.
+     */
+    fun review(alert: DealAlert, hasQuoteKeys: Boolean = true): String = alert.review.ifBlank {
+        when {
+            alert.isDrop && hasQuoteKeys -> "실거래 급락(참고용 · 과거 거래 기준) — 호가·후기는 급매 카드에서 확인"
+            alert.isDrop -> "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)"
+            hasQuoteKeys -> "실거주 후기 없음"
+            else -> "실거주 후기 없음 (네이버·카카오 키를 넣으면 자동 요약)"
+        }
     }
 
     /** `최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원` */
@@ -45,14 +54,14 @@ object DealCardTexts {
     }
 
     /** 카드에 실제로 그리는 줄 — 위치가 맨 앞이다 (v1.5), 출처줄은 호가 글 링크가 있을 때만 (v1.10) */
-    fun lines(alert: DealAlert): List<String> = listOf(
+    fun lines(alert: DealAlert, hasQuoteKeys: Boolean = true): List<String> = listOf(
         location(alert),
         "${alert.aptName} ${badge(alert)}",
         area(alert),
         price(alert),
         compare(alert),
         source(alert),
-        review(alert),
+        review(alert, hasQuoteKeys),
         trades(alert)
     ).filter { it.isNotBlank() }
 }

@@ -74,7 +74,7 @@ class V19QuoteOnlyScanTest {
     fun `59_84제곱미터와 59_93제곱미터 표본이 한 타입으로 합쳐져 기준가가 만들어진다`() {
         val blogs = FakeBlogs(
             mapOf(
-                "청라동 청라자이 급매" to listOf(snippet("청라자이 24평 급매", "청라자이 24평 6억 6,000만원 급매")),
+                "청라동 청라자이 급매 부동산" to listOf(snippet("청라자이 24평 급매", "청라자이 24평 6억 6,000만원 급매")),
                 "청라동 청라자이 실거주 후기" to emptyList()
             )
         )
@@ -118,7 +118,7 @@ class V19QuoteOnlyScanTest {
         val blogs = FakeBlogs(
             mapOf(
                 // 호가 글이 전혀 없어도 급락 카드가 올라오면 안 된다
-                "청라동 청라자이 급매" to emptyList(),
+                "청라동 청라자이 급매 부동산" to emptyList(),
                 "청라동 청라자이 실거주 후기" to emptyList()
             )
         )
@@ -145,7 +145,7 @@ class V19QuoteOnlyScanTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "청라동 청라자이 급매" to listOf(snippet("청라자이 34평 급매", "34평 9억 2,000만원 급매입니다")),
+                "청라동 청라자이 급매 부동산" to listOf(snippet("청라자이 34평 급매", "34평 9억 2,000만원 급매입니다")),
                 "청라동 청라자이 실거주 후기" to listOf(snippet("청라자이 실거주 후기", "역 5분 조용합니다. 주차 넉넉해요."))
             )
         )

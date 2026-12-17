@@ -268,6 +268,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "가상 급매 알림을 안경으로 보냅니다", Toast.LENGTH_SHORT).show()
         }
         btnScanNow.setOnClickListener {
+            // v1.13 — 「지금 한 번 스캔」을 누를 때 입력칸의 키를 먼저 조용히 저장한다
+            //   (「키 저장」을 따로 누르지 않아도 방금 넣은 키로 스캔한다)
+            saveKeys(showToast = false)
             if (prefs.dataKey.isBlank()) {
                 Toast.makeText(this, "먼저 data.go.kr 서비스키를 입력하세요", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -299,6 +302,8 @@ class MainActivity : AppCompatActivity() {
                 DealMonitorService.stopScan(this@MainActivity)
                 Toast.makeText(this@MainActivity, "매물 찾기를 종료합니다", Toast.LENGTH_SHORT).show()
             } else {
+                // v1.13 — 매물 찾기 시작 시 입력칸의 키를 먼저 조용히 저장한다
+                saveKeys(showToast = false)
                 if (prefs.dataKey.isBlank()) {
                     Toast.makeText(this@MainActivity, "공식 API 키를 먼저 저장하세요 (data.go.kr)", Toast.LENGTH_LONG).show()
                 }
@@ -593,13 +598,16 @@ class MainActivity : AppCompatActivity() {
 
     // ── API 키 ─────────────────────────────────────────────────────────
 
-    private fun saveKeys() {
+    /**
+     * @param showToast false 면 안내 없이 저장만 한다 — 「지금 한 번 스캔」·「매물 찾기 시작」 직전 자동 저장 (v1.13)
+     */
+    private fun saveKeys(showToast: Boolean = true) {
         prefs.dataKey = inputDataKey.text.toString()
         prefs.naverId = inputNaverId.text.toString()
         prefs.naverSecret = inputNaverSecret.text.toString()
         prefs.kakaoKey = inputKakaoKey.text.toString()
         updateKeyStatus()
-        Toast.makeText(this, "키를 이 휴대폰에 저장했습니다", Toast.LENGTH_SHORT).show()
+        if (showToast) Toast.makeText(this, "키를 이 휴대폰에 저장했습니다", Toast.LENGTH_SHORT).show()
     }
 
     private fun updateKeyStatus() {
@@ -748,7 +756,7 @@ class MainActivity : AppCompatActivity() {
             card.findViewById<TextView>(R.id.cardArea).text = DealCardTexts.area(alert)
             card.findViewById<TextView>(R.id.cardPrice).text = DealCardTexts.price(alert)
             card.findViewById<TextView>(R.id.cardCompare).text = DealCardTexts.compare(alert)
-            card.findViewById<TextView>(R.id.cardReview).text = DealCardTexts.review(alert)
+            card.findViewById<TextView>(R.id.cardReview).text = DealCardTexts.review(alert, prefs.hasQuoteKey)
             card.findViewById<TextView>(R.id.cardTrades).text = DealCardTexts.trades(alert)
             // v1.10 — 이 호가를 적은 원문 글: 작성일 줄 + [출처 글] 버튼 (없으면 줄 숨김)
             val sourceText = DealCardTexts.source(alert)

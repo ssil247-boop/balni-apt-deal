@@ -77,7 +77,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("[급매] 역삼자이 34평", "34평 8억원 급매 나왔습니다")),
+                "역삼자이 급매 부동산" to listOf(snippet("[급매] 역삼자이 34평", "34평 8억원 급매 나왔습니다")),
                 "역삼자이 실거주 후기" to listOf(snippet("역삼자이 실거주", "역 5분이고 조용합니다. 관리 상태 좋아요."))
             )
         )
@@ -102,7 +102,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 8억원 급매")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평 급매", "34평 8억원 급매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -127,7 +127,7 @@ class DealScannerSimulationTest {
         val blogs = FakeBlogs(
             mapOf(
                 // v1.7 — 급매·후기 검색어에 법정동이 붙는다 ("송도동 송도더샵 급매")
-                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억 매매")),
+                "송도동 송도더샵 급매 부동산" to listOf(snippet("송도더샵 34평", "34평 9억 매매")),
                 "송도동 송도더샵 실거주 후기" to emptyList()
             )
         )
@@ -152,9 +152,9 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "송도동 송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
-                "역삼동 역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
-                "상현동 수지래미안 급매" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
+                "송도동 송도더샵 급매 부동산" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
+                "역삼동 역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
+                "상현동 수지래미안 급매 부동산" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
             )
         )
         val alerts = DealScanner(trades, blogs, today)
@@ -202,7 +202,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -224,8 +224,8 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 5억"))
+                "송도더샵 급매 부동산" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평 급매", "34평 5억"))
             )
         )
         val result = DealScanner(trades, blogs, today).scan(listOf(yeonsu), 6, AreaBand.ALL, 5.0)
@@ -245,9 +245,9 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
-                "수지래미안 급매" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
+                "송도더샵 급매 부동산" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
+                "수지래미안 급매 부동산" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
             )
         )
         val result = DealScanner(trades, blogs, today)
@@ -273,7 +273,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(
+                "역삼자이 급매 부동산" to listOf(
                     snippet("역삼자이 24평 급매", "24평 6억"),
                     snippet("역삼자이 34평 급매", "34평 9억")
                 )
@@ -297,7 +297,7 @@ class DealScannerSimulationTest {
         )
         // 24평(6억) 글만 있고 34평 글은 없다 → 34평 그룹 후보가 되면 안 된다
         val blogs = FakeBlogs(
-            mapOf("역삼자이 급매" to listOf(snippet("역삼자이 24평 급매", "24평 6억 급매")))
+            mapOf("역삼자이 급매 부동산" to listOf(snippet("역삼자이 24평 급매", "24평 6억 급매")))
         )
         val result = DealScanner(trades, blogs, today).scan(listOf(gangnam), 6, AreaBand.BAND_30, 5.0)
         assertTrue(result.ok)
@@ -313,7 +313,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 8,000만원")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평", "34평 9억 8,000만원")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -332,7 +332,7 @@ class DealScannerSimulationTest {
         val trades = FakeTrades(
             mapOf("11680:202612" to listOf(record("역삼자이", 84.97, 100_000, "2026-12-02")))
         )
-        val blogs = FakeBlogs(mapOf("역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 12억"))))
+        val blogs = FakeBlogs(mapOf("역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평", "34평 12억"))))
         val result = DealScanner(trades, blogs, today).scan(listOf(gangnam), 6, AreaBand.ALL, 5.0)
         assertTrue(result.alerts.isEmpty())
         assertTrue(result.message.contains("없습니다"))
@@ -366,7 +366,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
@@ -384,7 +384,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(
+                "역삼자이 급매 부동산" to listOf(
                     snippet("[급매] 역삼자이 34평", "실거주 후기: 역 5분, 조용하고 주차 넉넉. 34평 급매 8억 4,000만원")
                 ),
                 "역삼자이 실거주 후기" to listOf(
@@ -428,7 +428,7 @@ class DealScannerSimulationTest {
         )
         val blogs = FakeBlogs(
             mapOf(
-                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
+                "역삼자이 급매 부동산" to listOf(snippet("역삼자이 34평", "34평 9억 매매")),
                 "역삼자이 실거주 후기" to emptyList()
             )
         )
