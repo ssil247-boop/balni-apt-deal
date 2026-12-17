@@ -199,6 +199,7 @@ class DealMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        prefs.migrateAlertCache()   // v1.6 — v1.5 이하 캐시(위치 없음·이상치 카드) 정리
         updater = UpdateManager(this, prefs)
         link = GlassesLink(
             context = this,
@@ -471,6 +472,8 @@ class DealMonitorService : Service() {
                 // 상세 자료 0건·fallback 같은 안내는 결과 문장 뒤에 붙인다 (화면 상태줄·안경 상단)
                 val note = tradeSource.lastNote?.takeIf { it.isNotBlank() }
                 lastMessage = if (note != null) "${result.message} · $note" else result.message
+                // v1.6 — 직거래·이상치로 빼낸 건수는 폰 결과줄에만 알려 준다(안경 상태줄은 간결하게)
+                prefs.lastFilterNote = result.filterNote
                 // 이미 알림을 보낸 매물은 다시 보내지 않는다(폰 카드에는 남는다)
                 val fresh = if (result.ok) result.alerts.filter { !prefs.wasAlerted(it.id) } else emptyList()
                 if (result.ok) {
@@ -489,6 +492,7 @@ class DealMonitorService : Service() {
                 Log.i(TAG, "스캔 완료: ${result.message} (새 알림 ${fresh.size}, 후보 ${result.alerts.size}, 호출 ${result.apiCalls})")
             } catch (e: Exception) {
                 lastMessage = "스캔 오류: ${e.message}"
+                prefs.lastFilterNote = ""
                 prefs.lastStatus = lastMessage
                 Log.w(TAG, "스캔 실패", e)
             } finally {

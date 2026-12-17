@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.5 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.6 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.5 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_5.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_6.png
        downloads/balni-apt-deal/preview_phone_v1_4_manual.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
@@ -110,7 +110,7 @@ def build_glasses_preview():
         d.rectangle([x - 2, top - 2, x + panel.width + 1, top + panel.height + 1], outline="#2A2F35")
         x += panel.width + gap
     d.text((pad, top + top_h + 14),
-           "제목 아래 '위치 시·구·동' 줄 (v1.5) · 상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내",
+           "제목 아래 '위치 시·구·동' 줄 · 상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내 (v1.6: 직거래·이상치 40% 초과는 후보에서 제외)",
            font=sub, fill=dim)
     out = os.path.join(OUT, "preview_glasses_hud_v1.png")
     img.save(out)
@@ -153,7 +153,7 @@ def switch_row(d, x, y, w, label, on, size=28):
 
 
 def build_phone_preview():
-    W, H = 1080, 5600
+    W, H = 1080, 6300
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     f_title = font(SANS, 52)
@@ -198,7 +198,7 @@ def build_phone_preview():
         rounded(d, [bx, by, bx + btn_w, by + 108], radius=24, fill=STOP)
         tw = d.textlength(lab, font=f_btn2)
         d.text((bx + (btn_w - tw) / 2, by + 30), lab, font=f_btn2, fill="#FFFFFF")
-    d.text((cx, by + 126), "마지막 스캔: 12-17 11:32 · 급매 후보 1건 · 단지 24곳 확인",
+    d.text((cx, by + 126), "마지막 스캔: 12-17 11:32 · 실거래 급락 1건 · 단지 6곳 확인 · 직거래 1건·이상치 1건 제외",
            font=f_small, fill=DIM)
     cy = by + 176
     d.line([cx, cy, W - pad - 32, cy], fill=DIVIDER, width=2)
@@ -323,7 +323,7 @@ def build_phone_preview():
     y += 112
 
     # 6) 급매 후보 카드 (호가 비교 + v1.3 실거래 급락, v1.5 위치 배지)
-    ch = 1250
+    ch = 1270
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "급매 후보", font=f_card_title, fill=TEXT)
@@ -370,9 +370,17 @@ def build_phone_preview():
     lab = "이 후보를 안경으로 보내기"
     tw = d.textlength(lab, font=font(SANS, 24))
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
+    iy += 80
+    # v1.6 — 바로가기 검색어에 시·구·동이 들어간다 ("위치가 떠야 매물검색이 되지")
+    for line in wrap_draw(
+            d,
+            "바로가기 검색어: 인천 연수구 송도동 송도더샵센트럴파크 (지역 + 단지명)",
+            font(SANS, 23), inner_x2 - ix - 26):
+        d.text((ix, iy), line, font=font(SANS, 23), fill=DIM)
+        iy += 32
 
     # v1.3 — 호가·검색 키 없이 실거래만으로 찾은 급락 카드 (v1.5: 위치 배지)
-    cy += 540
+    cy += 600
     rounded(d, [cx, cy, inner_x2, cy + 520], radius=20, fill="#F9FAFB", outline=DIVIDER)
     iy = cy + 24
     loc = "인천 서해구 청라동"
@@ -411,8 +419,39 @@ def build_phone_preview():
         d.text((bx + (bw2 - tw) / 2, iy + 20), lab, font=font(SANS, 24), fill=PRIMARY)
     y += ch + 26
 
-    # 7) 정보·후원·업데이트 카드
-    ch = 740
+    # 6-2) v1.6 — 직거래·이상치 제외 설명 카드 (스크린샷의 두산·공작아파트)
+    ch = 640
+    card(y, ch)
+    cy = y + 30
+    d.text((cx, cy), "v1.6 직거래·이상치 제외", font=f_card_title, fill=TEXT)
+    cy += 54
+    for line in wrap_draw(
+            d,
+            "직전 평균 대비 40% 넘게 떨어진 거래와 직거래는 시세가 아니라서 빼고 봅니다. 진짜 5~25% 급매만 알립니다.",
+            font(SANS, 25), inner_x2 - cx):
+        d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+        cy += 34
+    cy += 16
+    rows = (
+        ("두산 25평형 8,900만원", "직거래 · 직전 평균 9억 8,357만원 대비 91%", "제외"),
+        ("공작아파트 20평형 8,400만원", "공유지분 의심 · 직전 평균 6억 7,789만원 대비 87.6%", "제외"),
+        ("청라자이 59평형 6억원", "직전 평균 6억 3,200만원 대비 5.1% 낮음", "알림"),
+    )
+    for title, why, verdict in rows:
+        rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+        color = STOP if verdict == "제외" else PRIMARY
+        d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
+        tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+        rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+        d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+        for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+            d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+            break
+        cy += 124
+    y += ch + 26
+
+    # 7) 정보·후원·업데이트 카드    ch = 740
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "앱 정보 · 후원", font=f_card_title, fill=TEXT)
@@ -424,7 +463,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.5)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), "최신 버전 사용 중 (v1.6)", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -449,11 +488,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.5 (versionCode 6) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.6 (versionCode 7) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_5.png")
+    out = os.path.join(OUT, "preview_phone_v1_6.png")
     img.save(out)
     return out
 

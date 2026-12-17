@@ -1,0 +1,66 @@
+package com.balni.aptdeal.shared
+
+import com.balni.aptdeal.shared.protocol.AlertCachePolicy
+import com.balni.aptdeal.shared.protocol.DealAlert
+import com.balni.aptdeal.shared.protocol.DealCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * v1.6 — **구버전 캐시 정리 · 위치 없는 카드 차단**.
+ *
+ * 성실님 스크린샷에서 카드 맨 위 위치 배지가 보이지 않은 원인은 v1.4 이하에서 저장된 캐시에
+ * `"loc"` 키가 없었던 것이었다. 캐시 형식 번호로 옛 캐시를 통째로 비우고,
+ * 읽을 때 위치가 빈 알림은 화면으로 내보내지 않는다.
+ */
+class AlertCachePolicyTest {
+
+    @Test
+    fun `위치가 들어간 형식보다 낮은 캐시는 비운다`() {
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_LEGACY, 3))
+        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_CURRENT, 3))
+        // 남은 알림이 없으면 비울 것도 없다
+        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_LEGACY, 0))
+        // 형식 번호를 아직 저장하지 않았던 v1.5 이하도 옛 캐시로 본다
+        assertEquals(AlertCachePolicy.FORMAT_LEGACY, 1)
+    }
+
+    @Test
+    fun `위치가 빈 알림은 화면으로 내보내지 않는다`() {
+        val located = DealAlert.sample()
+        val blank = DealAlert.sample().copy(id = "old-1", location = "")
+        assertTrue(AlertCachePolicy.keeps(located))
+        assertFalse(AlertCachePolicy.keeps(blank))
+        assertEquals(listOf("sample-1"), AlertCachePolicy.sanitize(listOf(blank, located)).map { it.id })
+        assertEquals(1, AlertCachePolicy.droppedCount(listOf(blank, located)))
+    }
+
+    @Test
+    fun `v1_4 형식 캐시 - loc 키가 없어 디코드하면 위치가 비고 정리 대상이 된다`() {
+        // v1.4 이전 폰이 저장했던 알림 (loc 키 없음)
+        val legacyJson = """{"t":"deal","id":"old-2","apt":"두산","m2":59.94,"py":25,"type":"25평형(20평대)",""" +
+            """"price":89000000,"base":9835700000,"baseDate":"2026.09.05","diff":-9746700000,"pct":-99.1,""" +
+            """"samples":2,"thr":5,"ts":1}"""
+        val decoded = DealCodec.decodeDeal(legacyJson)!!
+        assertEquals("", decoded.location)
+        assertFalse(AlertCachePolicy.keeps(decoded))
+        assertTrue(AlertCachePolicy.sanitize(listOf(decoded)).isEmpty())
+    }
+
+    @Test
+    fun `v1_6 형식 캐시 - 위치가 있으면 그대로 보여 준다`() {
+        val alert = DealAlert.sampleDrop()
+        val decoded = DealCodec.decodeDeal(DealCodec.encodeDeal(alert))!!
+        assertEquals("인천 서해구 청라동", decoded.location)
+        assertTrue(AlertCachePolicy.keeps(decoded))
+        assertEquals(1, AlertCachePolicy.sanitize(listOf(decoded)).size)
+    }
+
+    @Test
+    fun `안내 문구는 다시 스캔하도록 이끈다`() {
+        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("지금 한 번 스캔"))
+        assertTrue(AlertCachePolicy.PURGE_NOTICE.contains("위치"))
+    }
+}

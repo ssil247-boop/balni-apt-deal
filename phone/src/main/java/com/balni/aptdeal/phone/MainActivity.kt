@@ -31,6 +31,7 @@ import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.AreaCalc
 import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.model.Sido
+import com.balni.aptdeal.shared.protocol.AlertCachePolicy
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.DealCodec
 import com.balni.aptdeal.shared.ui.DealCardTexts
@@ -98,11 +99,16 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         bindViews()
+        // v1.6 — v1.5 이하에서 저장한 캐시(위치 없음·직거래 이상치 카드)를 먼저 정리한다
+        val purged = prefs.migrateAlertCache()
         loadSettings()
         wireListeners()
         requestRuntimePermissions()
         refreshRunningState()
         renderAlerts(prefs.lastAlerts)
+        if (purged) {
+            Toast.makeText(this, AlertCachePolicy.PURGE_NOTICE, Toast.LENGTH_LONG).show()
+        }
         checkForUpdate(showDialog = false)
     }
 
@@ -667,9 +673,12 @@ class MainActivity : AppCompatActivity() {
 
         val last = prefs.lastScanAt
         val message = DealMonitorService.lastMessage.ifBlank { prefs.lastStatus }
+        val filterNote = prefs.lastFilterNote
         lastScanText.text = if (last > 0L) {
             val time = SimpleDateFormat("MM-dd HH:mm", Locale.KOREA).format(Date(last))
-            "마지막 스캔: $time" + if (message.isNotBlank()) " · $message" else ""
+            "마지막 스캔: $time" +
+                (if (message.isNotBlank()) " · $message" else "") +
+                (if (filterNote.isNotBlank()) " · $filterNote" else "")
         } else if (message.isNotBlank()) {
             message
         } else {
@@ -701,10 +710,18 @@ class MainActivity : AppCompatActivity() {
             card.findViewById<TextView>(R.id.cardCompare).text = DealCardTexts.compare(alert)
             card.findViewById<TextView>(R.id.cardReview).text = DealCardTexts.review(alert)
             card.findViewById<TextView>(R.id.cardTrades).text = DealCardTexts.trades(alert)
-            card.findViewById<Button>(R.id.btnNaverLand).setOnClickListener { openUrl(DealLinks.naverLand(alert.aptName)) }
-            card.findViewById<Button>(R.id.btnHogangnono).setOnClickListener { openUrl(DealLinks.hogangnono(alert.aptName)) }
+            card.findViewById<Button>(R.id.btnNaverLand).setOnClickListener {
+                openUrl(DealLinks.naverLand(alert.aptName, alert.locationLine()))
+            }
+            card.findViewById<Button>(R.id.btnHogangnono).setOnClickListener {
+                openUrl(DealLinks.hogangnono(alert.aptName, alert.locationLine()))
+            }
             card.findViewById<Button>(R.id.btnBlog).setOnClickListener {
-                openUrl(alert.blogLink.ifBlank { DealLinks.naverBlog(alert.aptName, "평면도") })
+                openUrl(
+                    alert.blogLink.ifBlank {
+                        DealLinks.naverBlog(alert.aptName, "평면도", alert.locationLine())
+                    }
+                )
             }
             card.findViewById<Button>(R.id.btnSendToGlasses).setOnClickListener {
                 DealMonitorService.pushAlert(this, DealCodec.encodeDeal(alert))

@@ -8,6 +8,7 @@ import com.balni.aptdeal.shared.calc.TradePeriod
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.parse.MiniJson
+import com.balni.aptdeal.shared.protocol.AlertCachePolicy
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.DealCodec
 import com.balni.aptdeal.shared.protocol.ScanStatus
@@ -99,6 +100,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LAST_STATUS, "") ?: ""
         set(value) = sp.edit().putString(KEY_LAST_STATUS, value).apply()
 
+    /** v1.6 — 마지막 스캔에서 직거래·이상치로 빼낸 건수 안내 (폰 결과줄에만 표시) */
+    var lastFilterNote: String
+        get() = sp.getString(KEY_LAST_FILTER_NOTE, "") ?: ""
+        set(value) = sp.edit().putString(KEY_LAST_FILTER_NOTE, value).apply()
+
     /** 이미 알림을 보낸 후보 id — 같은 매물을 두 번 알리지 않는다 */
     private var alertedIds: MutableSet<String>
         get() = (sp.getStringSet(KEY_ALERTED, emptySet()) ?: emptySet()).toMutableSet()
@@ -115,20 +121,49 @@ class Prefs(context: Context) {
         alertedIds = trimmed.toMutableSet()
     }
 
-    /** 마지막 스캔 결과(안경이 꺼져 있어도 폰이 기억) */
+    /** 마지막 스캔 결과(안경이 꺼져 있어도 폰이 기억) — 위치가 빈 알림은 내보내지 않는다 (v1.6) */
     var lastAlerts: List<DealAlert>
         get() {
             val raw = sp.getString(KEY_LAST_ALERTS, "") ?: ""
             if (raw.isBlank()) return emptyList()
             val arr = MiniJson.parseArray(raw) ?: return emptyList()
-            return arr.mapNotNull { node ->
+            val decoded = arr.mapNotNull { node ->
                 val line = node as? String ?: return@mapNotNull null
                 DealCodec.decodeDeal(line)
             }
+            return AlertCachePolicy.sanitize(decoded)
         }
         set(value) = sp.edit()
             .putString(KEY_LAST_ALERTS, value.joinToString(",", "[", "]") { MiniJson.quote(DealCodec.encodeDeal(it)) })
+            .putInt(KEY_CACHE_FORMAT, AlertCachePolicy.FORMAT_CURRENT)
             .apply()
+
+    /**
+     * v1.6 — 앱을 열 때 한 번, 예전 버전에서 저장한 캐시를 정리한다.
+     *
+     * v1.4 이하 캐시에는 위치(`loc`)가 없고, 직거래·이상치로 만들어진 가짜 급락 카드도 들어 있다.
+     * 정리했으면 true — 화면에서 [AlertCachePolicy.PURGE_NOTICE] 를 보여 준다.
+     */
+    fun migrateAlertCache(): Boolean {
+        val raw = sp.getString(KEY_LAST_ALERTS, "") ?: ""
+        val stored = if (raw.isBlank()) emptyList() else (MiniJson.parseArray(raw) ?: emptyList<Any?>())
+        val purged = AlertCachePolicy.shouldPurge(cacheFormat, stored.size)
+        if (purged) {
+            sp.edit().remove(KEY_LAST_ALERTS).remove(KEY_ALERTED).apply()
+            cacheFormat = AlertCachePolicy.FORMAT_CURRENT
+            return true
+        }
+        // 위치가 빈 알림이 섞여 있으면 그것만 지운다 (배지 없는 카드가 남지 않게)
+        val decoded = lastAlerts
+        if (decoded.size != stored.size) lastAlerts = decoded
+        cacheFormat = AlertCachePolicy.FORMAT_CURRENT
+        return false
+    }
+
+    /** 저장된 캐시 형식 — 없으면 v1.5 이하(FORMAT_LEGACY) */
+    var cacheFormat: Int
+        get() = sp.getInt(KEY_CACHE_FORMAT, AlertCachePolicy.FORMAT_LEGACY)
+        private set(value) = sp.edit().putInt(KEY_CACHE_FORMAT, value).apply()
 
     var scanStatus: ScanStatus
         get() = ScanStatus(
@@ -188,8 +223,10 @@ class Prefs(context: Context) {
         private const val KEY_KAKAO_KEY = "kakao_rest_api_key"
         private const val KEY_LAST_SCAN = "last_scan_at"
         private const val KEY_LAST_STATUS = "last_status"
+        private const val KEY_LAST_FILTER_NOTE = "last_filter_note"   // v1.6
         private const val KEY_ALERTED = "alerted_ids"
         private const val KEY_LAST_ALERTS = "last_alerts"
+        private const val KEY_CACHE_FORMAT = "alert_cache_format"   // v1.6
         private const val KEY_AUTO_PUSH = "auto_push_glasses"
         private const val KEY_VOICE = "voice_control_enabled"
         private const val KEY_PUSHED_GLASSES_VER = "pushed_glasses_version"

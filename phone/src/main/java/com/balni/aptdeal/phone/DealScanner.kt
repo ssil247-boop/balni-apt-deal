@@ -52,7 +52,9 @@ data class ScanResult(
     /** 실거래 급락으로 찾은 후보 수 (키 없이도 1 이상) */
     val dropCount: Int = 0,
     /** 호가 검색 키를 썼는가 */
-    val quoteMode: Boolean = false
+    val quoteMode: Boolean = false,
+    /** v1.6 — 직거래·비정상 이상치로 빼낸 건수 안내 (없으면 빈 문자열) */
+    val filterNote: String = ""
 )
 
 /**
@@ -116,6 +118,8 @@ class DealScanner(
         }
 
         val inWindow = DealAnalyzer.withinWindow(records, window)
+        // v1.6 — 직거래·40% 이상 이상치를 몇 건 뺐는지 폰 결과줄에 알려 준다
+        val filterNote = DealAnalyzer.filterStats(inWindow).note()
         val groups = DealAnalyzer.select(DealAnalyzer.group(inWindow), band)
             .sortedByDescending { g -> g.sortedDesc.firstOrNull()?.dealDate ?: LocalDate.MIN }
 
@@ -134,7 +138,7 @@ class DealScanner(
 
                 var review = ""
                 var reviewDetail = ""
-                var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName)
+                var blogLink = snippets.firstOrNull()?.link ?: DealLinks.naverBlog(group.aptName, "급매", group.location)
                 if (fetchReviews) {
                     apiCalls++
                     val reviewSnippets = blogs.blog("${group.aptName} 실거주 후기", 5)
@@ -161,12 +165,13 @@ class DealScanner(
         val takenKeys = quoteCandidates.map { "${it.aptName}|${it.areaInfo.typeLabel}" }.toSet()
         val dropCandidates = dropFindings
             .filter { "${it.group.aptName}|${it.group.areaInfo.typeLabel}" !in takenKeys }
-            .map { it.toCandidate().copy(blogLink = DealLinks.naverBlog(it.group.aptName)) }
+            .map { it.toCandidate().copy(blogLink = DealLinks.naverBlog(it.group.aptName, "급매", it.group.location)) }
             .take(maxCandidates)
 
         val merged = (quoteCandidates.sortedByDescending { it.bargain.diffPct } + dropCandidates)
             .distinctBy { "${it.aptName}|${it.areaInfo.typeLabel}" }
             .take(maxCandidates)
+            .map { withLocation(it, regions) }
         val alerts = merged.map { DealAlert.fromCandidate(it) }
         val message = buildMessage(merged, groups.size, thresholdPct, quoteMode, dropRecentMonths)
         return ScanResult(
@@ -179,7 +184,8 @@ class DealScanner(
             apiCalls = apiCalls,
             quoteCount = merged.count { it.mode == DealMode.QUOTE },
             dropCount = merged.count { it.mode == DealMode.TRADE_DROP },
-            quoteMode = quoteMode
+            quoteMode = quoteMode,
+            filterNote = filterNote
         )
     }
 
@@ -190,6 +196,18 @@ class DealScanner(
      */
     private fun withRegion(record: TradeRecord, region: Region): TradeRecord =
         if (record.regionName.isNotBlank()) record else record.copy(regionName = region.fullName)
+
+    /**
+     * v1.6 — 후보의 위치가 비어 있으면 카드 맨 윗줄 배지가 사라진다.
+     * 묶음 정보로 채우고, 그것도 없으면(지역을 하나만 골랐을 때) 고른 지역 이름으로 채운다.
+     */
+    private fun withLocation(candidate: DealCandidate, regions: List<Region>): DealCandidate {
+        if (candidate.location.isNotBlank()) return candidate
+        val umdNm = candidate.recentTrades.firstOrNull { it.umdNm.isNotBlank() }?.umdNm.orEmpty()
+        val regionName = regions.singleOrNull()?.fullName.orEmpty()
+        val fallback = com.balni.aptdeal.shared.model.DealLocation.format(regionName, umdNm)
+        return if (fallback.isBlank()) candidate else candidate.copy(location = fallback)
+    }
 
     private fun buildMessage(
         candidates: List<DealCandidate>,
@@ -245,7 +263,7 @@ class DealScanner(
         val best = groups.minByOrNull { kotlin.math.abs(it.excluUseAr - excluUseAr) }!!
         val candidate = DealAnalyzer.candidate(best, askingWon, thresholdPct)
             ?: return ManualCompare(null, "기준 실거래가를 계산할 거래가 없습니다")
-        return ManualCompare(candidate, null)
+        return ManualCompare(withLocation(candidate, regions), null)
     }
 }
 

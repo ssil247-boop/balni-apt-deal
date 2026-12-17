@@ -23,6 +23,15 @@ object DealDropDetector {
     /** 직전 평균을 믿으려면 필요한 최소 거래 수 — 1건짜리 평균은 기준이 되지 않는다. */
     const val MIN_PREVIOUS_SAMPLES = 2
 
+    /**
+     * 급락 후보로 인정하는 **최대 낙폭**(%). 이보다 더 떨어진 거래는 공유지분·직거래·특수거래로 본다. (v1.6)
+     *
+     * 성실님 스크린샷의 `두산 25평 8,900만원`(직전 평균 9억 8,357만원 대비 91% 낮음),
+     * `공작아파트 20평 8,400만원`(6억 7,789만원 대비 87.6% 낮음) 같은 거래가 진짜 5~15% 급매를
+     * 모두 묻어 버려서, 이 선을 넘는 거래는 후보에서 빼고 '이상치'로 센다.
+     */
+    const val MAX_NORMAL_DROP_PCT: Double = DealAnalyzer.MAX_ABNORMAL_DROP_PCT
+
     /** 급락 판정 한 건 */
     data class Finding(
         val group: ComplexGroup,
@@ -101,11 +110,18 @@ object DealDropDetector {
             if (previous.size < MIN_PREVIOUS_SAMPLES || recent.isEmpty()) continue
             val avg = previous.sumOf { it.dealAmountWon } / previous.size
             if (avg <= 0L) continue
-            val low = recent.minOf { it.dealAmountWon }
+            // v1.6 — 직전 평균 대비 40% 넘게 떨어진 거래는 공유지분·특수거래로 보고 빼고,
+            //        남은 최근 거래로 다시 최저가를 찾는다(진짜 5~25% 급매가 살아나게).
+            val normalFloor = (avg * (100.0 - MAX_NORMAL_DROP_PCT) / 100.0).toLong()
+            val recentNormal = recent.filter { it.dealAmountWon >= normalFloor }
+            if (recentNormal.isEmpty()) continue
+            val lowRecord = recentNormal.minByOrNull { it.dealAmountWon } ?: continue
+            val low = lowRecord.dealAmountWon
             val drop = avg - low
             if (drop <= 0L) continue
             val pct = drop.toDouble() / avg.toDouble() * 100.0
             if (pct < thresholdPct) continue
+            if (pct >= MAX_NORMAL_DROP_PCT) continue
             findings.add(
                 Finding(
                     group = group,
@@ -113,8 +129,8 @@ object DealDropDetector {
                     previousLastDate = previous.maxOf { it.dealDate },
                     previousSamples = previous.size,
                     recentLowWon = low,
-                    recentLowDate = recent.minByOrNull { it.dealAmountWon }!!.dealDate,
-                    recentSamples = recent.size,
+                    recentLowDate = lowRecord.dealDate,
+                    recentSamples = recentNormal.size,
                     dropWon = drop,
                     dropPct = pct,
                     thresholdPct = thresholdPct,

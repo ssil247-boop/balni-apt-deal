@@ -22,13 +22,25 @@ data class TradeRecord(
     /** 해제된 거래(`cdealType`)면 true — 기준가에서 제외한다 */
     val canceled: Boolean = false,
     /**
+     * 거래유형 — 국토교통부 `dealingGbn` (`중개거래` / `직거래`). 모르면 빈 문자열. (v1.6)
+     * 직거래는 친족·특수관계 거래가 섞여 시세와 크게 다르므로 [DealAnalyzer.usable] 에서 뺀다.
+     */
+    val dealingGbn: String = "",
+    /**
      * 이 거래를 받아 온 선택 지역의 표시 이름 — 예: `인천 서해구` (v1.5).
      * 응답에는 시·구가 없어 스캐너가 월별 조회 때 붙여 준다. 모르면 빈 문자열.
      */
     val regionName: String = ""
 ) {
     val areaInfo: com.balni.aptdeal.shared.model.AreaInfo get() = AreaCalc.info(excluUseAr)
+
+    /** 직거래인가 — `직거래` 표기만 본다(공백·대소문자 무시). (v1.6) */
+    val isDirectDeal: Boolean get() = dealingGbn.isDirectDealLabel()
 }
+
+/** `직거래` 표기 판별 — API 는 보통 `중개거래`/`직거래` 를 주고, 모르면 빈 값이다. */
+internal fun String.isDirectDealLabel(): Boolean =
+    trim().replace(" ", "").equals("직거래", ignoreCase = true)
 
 /** 같은 단지 + 같은 타입(전용면적 0.1㎡ 단위) 묶음 */
 data class ComplexGroup(
@@ -137,22 +149,84 @@ object DealAnalyzer {
     /** 매물가가 기준가보다 이만큼(%) 낮으면 급매 후보로 본다. */
     const val DEFAULT_THRESHOLD_PCT: Double = 5.0
 
-    /** 해제 거래·면적 0·금액 0 은 기준가 계산에서 뺀다. */
+    /**
+     * **비정상 이상치**로 보는 낙폭(%). (v1.6)
+     *
+     * 같은 단지·타입의 중위 거래가보다 이만큼 넘게 낮은 거래는 공유지분 매매·특수거래처럼
+     * 시세를 대표하지 않는 거래로 보고 기준가·급락 판정에서 뺀다.
+     * (성실님 스크린샷: 두산 25평 9억 8,357만원 대비 8,900만원 = 91% 낮음,
+     *  공작아파트 20평 6억 7,789만원 대비 8,400만원 = 87.6% 낮음 — 진짜 급매를 가리고 있었다.)
+     */
+    const val MAX_ABNORMAL_DROP_PCT: Double = 40.0
+
+    /**
+     * 해제 거래·직거래·면적 0·금액 0 은 기준가 계산에서 뺀다.
+     *
+     * v1.6 부터 **직거래**(`dealingGbn == "직거래"`)도 뺀다 — 친족·특수관계 거래가 대부분이라
+     * 급락·기준가를 왜곡한다.
+     */
     fun usable(records: List<TradeRecord>): List<TradeRecord> =
-        records.filter { !it.canceled && it.excluUseAr > 0.0 && it.dealAmountWon > 0L }
+        records.filter {
+            !it.canceled && !it.isDirectDeal && it.excluUseAr > 0.0 && it.dealAmountWon > 0L
+        }
+
+    /**
+     * 단지·타입 묶음 안에서 **중위 거래가보다 40% 넘게 낮은 단일 이상치**를 뺀다. (v1.6)
+     *
+     * 직거래 표기가 없는 공유지분·경매성 거래까지 막기 위한 방어선이다.
+     * 표본이 1건이면 중위값이 기준이 될 수 없으므로 그대로 둔다.
+     */
+    fun withoutAbnormalOutliers(records: List<TradeRecord>): List<TradeRecord> {
+        if (records.size < 2) return records
+        val prices = records.map { it.dealAmountWon }.sorted()
+        val median = if (prices.size % 2 == 1) {
+            prices[prices.size / 2]
+        } else {
+            (prices[prices.size / 2 - 1] + prices[prices.size / 2]) / 2
+        }
+        if (median <= 0L) return records
+        val floor = (median * (100.0 - MAX_ABNORMAL_DROP_PCT) / 100.0).toLong()
+        return records.filter { it.dealAmountWon >= floor }
+    }
+
+    /** 필터로 뺀 건수 — 화면에 `직거래 3건·이상치 1건 제외` 로 알려 주기 위한 값 (v1.6) */
+    data class FilterStats(val directDeals: Int = 0, val outliers: Int = 0) {
+        val total: Int get() = directDeals + outliers
+
+        /** 폰 결과줄에 덧붙이는 한 줄 — 뺀 게 없으면 빈 문자열 */
+        fun note(): String = when {
+            total == 0 -> ""
+            outliers == 0 -> "직거래 ${directDeals}건 제외"
+            directDeals == 0 -> "이상치 ${outliers}건 제외"
+            else -> "직거래 ${directDeals}건·이상치 ${outliers}건 제외"
+        }
+    }
+
+    /** 이 거래 묶음에서 직거래·이상치로 빠진 건수를 센다. [group] 과 같은 규칙을 쓴다. */
+    fun filterStats(records: List<TradeRecord>): FilterStats {
+        val cleaned = records.filter { it.excluUseAr > 0.0 && it.dealAmountWon > 0L }
+        val direct = cleaned.count { !it.canceled && it.isDirectDeal }
+        val outliers = cleaned
+            .filter { !it.canceled && !it.isDirectDeal }
+            .groupBy { "${it.aptName}|${AreaCalc.areaKey(it.excluUseAr)}" }
+            .values
+            .sumOf { list -> list.size - withoutAbnormalOutliers(list).size }
+        return FilterStats(direct, outliers)
+    }
 
     /** 단지명 + 전용면적(0.1㎡)으로 묶는다. 단지명이 같아도 면적이 다르면 다른 타입. */
     fun group(records: List<TradeRecord>): List<ComplexGroup> =
         usable(records)
             .groupBy { "${it.aptName}|${AreaCalc.areaKey(it.excluUseAr)}" }
             .map { (_, list) ->
-                val head = list.maxByOrNull { it.excluUseAr }!!
+                val clean = withoutAbnormalOutliers(list)
+                val head = clean.maxByOrNull { it.excluUseAr }!!
                 ComplexGroup(
                     aptName = head.aptName.trim(),
                     excluUseAr = head.excluUseAr,
-                    records = list,
-                    regionName = list.firstOrNull { it.regionName.isNotBlank() }?.regionName.orEmpty(),
-                    umdNm = list.firstOrNull { it.umdNm.isNotBlank() }?.umdNm.orEmpty()
+                    records = clean,
+                    regionName = clean.firstOrNull { it.regionName.isNotBlank() }?.regionName.orEmpty(),
+                    umdNm = clean.firstOrNull { it.umdNm.isNotBlank() }?.umdNm.orEmpty()
                 )
             }
             .sortedWith(compareBy({ it.aptName }, { it.excluUseAr }))
@@ -174,7 +248,7 @@ object DealAnalyzer {
      * 참고용으로 기간 내 중위 거래가를 함께 계산한다(거래가 홀수면 가운데 값, 짝수면 두 값의 평균).
      */
     fun benchmark(records: List<TradeRecord>): Benchmark? {
-        val list = usable(records)
+        val list = withoutAbnormalOutliers(usable(records))
         if (list.isEmpty()) return null
         val latest = list.sortedWith(compareByDescending<TradeRecord> { it.dealDate }.thenByDescending { it.dealAmountWon }).first()
         val prices = list.map { it.dealAmountWon }.sorted()

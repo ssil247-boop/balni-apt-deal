@@ -85,6 +85,7 @@ object RtmsXmlParser {
             buildYear = firstTag(block, "buildYear"),
             cdealType = firstTag(block, "cdealType"),
             cdealDay = firstTag(block, "cdealDay"),
+            dealingGbn = firstTag(block, "dealingGbn"),
             defaultYearMonth = defaultYearMonth
         )
 
@@ -140,6 +141,7 @@ object RtmsXmlParser {
                 buildYear = m.str("buildYear"),
                 cdealType = m.str("cdealType"),
                 cdealDay = m.str("cdealDay"),
+                dealingGbn = m.str("dealingGbn"),
                 defaultYearMonth = defaultYearMonth
             )
         }
@@ -161,6 +163,7 @@ object RtmsXmlParser {
         buildYear: String,
         cdealType: String,
         cdealDay: String,
+        dealingGbn: String = "",
         defaultYearMonth: YearMonth?
     ): TradeRecord? {
         val name = aptName.trim()
@@ -176,7 +179,8 @@ object RtmsXmlParser {
             floor = floor.trim().toIntOrNull() ?: 0,
             umdNm = umdNm.trim(),
             buildYear = buildYear.trim().toIntOrNull() ?: 0,
-            canceled = cdealType.trim().isNotEmpty() || cdealDay.trim().isNotEmpty()
+            canceled = cdealType.trim().isNotEmpty() || cdealDay.trim().isNotEmpty(),
+            dealingGbn = dealingGbn.trim()
         )
     }
 
