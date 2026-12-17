@@ -223,17 +223,17 @@ class DealMonitorService : Service() {
                     band = prefs.areaBand,
                     thresholdPct = prefs.thresholdPct
                 )
-                lastMessage = if (result.ok) result.message
-                else "${result.message}"
+                lastMessage = result.message
+                // 이미 알림을 보낸 매물은 다시 보내지 않는다(폰 카드에는 남는다)
+                val fresh = if (result.ok) result.alerts.filter { !prefs.wasAlerted(it.id) } else emptyList()
                 if (result.ok) {
                     prefs.lastScanAt = System.currentTimeMillis()
                     prefs.lastAlerts = mergeAlerts(prefs.lastAlerts, result.alerts)
-                    prefs.markAlerted(result.alerts.map { it.id })
+                    prefs.markAlerted(fresh.map { it.id })
                 }
                 prefs.lastStatus = lastMessage
-                // 새 알림만 안경으로
-                val fresh = result.alerts.filter { !alertedBefore(result.alerts, it) }
-                for (alert in result.alerts) {
+                // 새 급매만 안경으로
+                for (alert in fresh) {
                     link.broadcast(DealCodec.encodeDeal(alert))
                 }
                 link.broadcastStatus(prefs.scanStatus.copy(message = lastMessage))
@@ -252,12 +252,6 @@ class DealMonitorService : Service() {
         }
         scanThread = thread
         thread.start()
-    }
-
-    /** 이미 알림을 보낸 id 는 다시 보내지 않는다(폰 카드에는 남긴다). */
-    private fun alertedBefore(all: List<DealAlert>, alert: DealAlert): Boolean {
-        val ids = all.map { it.id }.toSet()
-        return ids.size > 0 && prefs.wasAlerted(alert.id)
     }
 
     private fun mergeAlerts(old: List<DealAlert>, new: List<DealAlert>): List<DealAlert> {

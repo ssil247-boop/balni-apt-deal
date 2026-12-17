@@ -17,6 +17,16 @@
 - 안경 APK: `balni-apt-deal-glasses-debug.apk`
 - 최신 테스트 빌드: Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 
+## 예상화면
+
+| 폰 앱 | 로키드 안경 HUD (480×480) |
+| --- | --- |
+| ![폰 화면](screenshots/preview_phone_v1.png) | ![안경 HUD](screenshots/preview_glasses_hud_v1.png) |
+
+- 폰: `매물 찾기 시작/종료` 토글·조건 설정·API 키·매물 직접 비교·급매 후보 카드
+- 안경: 왼쪽 = 급매 알림 요약, 오른쪽 = 길게 눌러 상세(최근 실거래·실거주 후기). 상태줄 y=60, `#00FF66` 단색.
+- 이미지는 앱이 실제로 쓰는 `HudLayoutEngine` 좌표(JSON)로 `tools/render_preview.py` 가 그린 것입니다.
+
 ## 무엇을 하는 앱인가
 
 ```
@@ -97,7 +107,7 @@ export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest   # 단위·통합 테스트
+./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest :glasses:testDebugUnitTest   # 단위·통합 테스트
 ./gradlew :phone:assembleDebug :glasses:assembleDebug          # APK 2개
 
 # 결과
@@ -115,7 +125,7 @@ python3 tools/render_preview.py                                     # 미리보�
 
 ## 검증 상태 (v1.0)
 
-**자동 테스트로 확인한 것 (75개 전부 통과)**
+**자동 테스트로 확인한 것 (82개 전부 통과 — shared 62 · phone 14 · glasses 6)**
 - 6/9/12개월 조회 기간 계산(연도 경계, 이번 달 포함, 기간 안팎 판정)
 - LAWD_CD 지역 카탈로그: 서울 25 · 인천 10 · 경기 42, 단일·다중·시도 전체·중복 제거
 - 전용면적 → 평형 환산(공급면적 0.74 가정)과 20/30/40평대 필터, 타입 묶음 키
