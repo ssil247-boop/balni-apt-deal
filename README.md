@@ -123,6 +123,9 @@
 - **카카오/다음 검색 API** — 블로그·웹 문서 검색 결과(공식 API, `KakaoAK` 인증)
 - **Rokid-Maps / Rokid-Relay / rokid-vibe-notify** — 블루투스 SPP JSON 브리지와 초록 단색 HUD 구조를 참고했습니다.
   (`rokid-maps-kr` 앱의 `ProtocolCodec` · `HudStreamingService` · `HudView` 패턴을 이 앱 규모에 맞게 단순화)
+- **공개 RSS 로 호가 글을 보완하는 방안은 넣지 않았습니다** — 네이버 블로그 RSS(`https://rss.blog.naver.com/<블로그ID>.xml`)는
+  블로그별 최신 글 피드일 뿐 "단지명 급매" 검색 피드가 아니고, 네이버·다음 모두 키워드 검색 결과를 RSS 로 공식 제공하지 않습니다.
+  검색 결과 페이지를 긁는 것은 약관 위반이라 하지 않으며, 대신 **카카오/다음 공식 검색 API**(선택 키)로 보완합니다.
 - **비공식 크롤링·스크래핑을 하지 않습니다.** 네이버 부동산(`land.naver.com`)·호갱노노(`hogangnono.com`)는
   단지명 **검색 링크만** 만들어 사용자가 직접 열도록 합니다.
 - **샘플 키·하드코딩 키가 없습니다.** 저장소·APK 어디에도 API 키가 들어가지 않으며, 키는 사용자가 폰에서 입력해 `SharedPreferences` 에만 저장됩니다.
