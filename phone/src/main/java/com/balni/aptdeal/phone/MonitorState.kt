@@ -1,5 +1,7 @@
 package com.balni.aptdeal.phone
 
+import com.balni.aptdeal.shared.calc.ScanInterval
+
 /**
  * v1.1 — 「안경 연결」과 「매물 찾기」의 독립 상태.
  *
@@ -27,15 +29,15 @@ data class MonitorState(
             else -> "안경 연결 대기 중"
         }
 
-    /** 매물 찾기 상태 문구 (자동 스캔 간격 포함) */
-    fun scanLabel(intervalMinutes: Int): String = when {
+    /** 매물 찾기 상태 문구 (자동 스캔 간격 포함) — v1.4 부터 일 단위 */
+    fun scanLabel(intervalDays: Int): String = when {
         !scanActive -> "매물 찾기 꺼짐"
-        intervalMinutes <= 0 -> "매물 찾는 중 · 수동 스캔"
-        else -> "매물 찾는 중 · ${intervalMinutes}분 간격"
+        !ScanInterval.isEnabled(intervalDays) -> "매물 찾는 중 · 수동 스캔"
+        else -> "매물 찾는 중 · ${ScanInterval.intervalLabel(intervalDays)}"
     }
 
-    /** 폰 첫 화면 상태줄 — "안경 연결됨 (1대) · 매물 찾는 중 · 15분 간격" */
-    fun statusLine(intervalMinutes: Int): String = "${glassesLabel} · ${scanLabel(intervalMinutes)}"
+    /** 폰 첫 화면 상태줄 — "안경 연결됨 (1대) · 매물 찾는 중 · 1일 간격" */
+    fun statusLine(intervalDays: Int): String = "${glassesLabel} · ${scanLabel(intervalDays)}"
 
     // ── 상태 전이 ────────────────────────────────────────────────────
 

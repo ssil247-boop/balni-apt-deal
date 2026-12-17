@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.2 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.4 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,8 @@ Balni 부동산 급매 v1.2 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_3.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_4.png
+       downloads/balni-apt-deal/preview_phone_v1_4_manual.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
 import json
@@ -187,7 +188,7 @@ def build_phone_preview():
     cx = pad + 32
     cy = y + 30
     d.ellipse([cx, cy + 6, cx + 20, cy + 26], fill=PRIMARY)
-    d.text((cx + 34, cy), "안경 연결됨 (1대) · 매물 찾는 중 · 15분 간격", font=f_body, fill=TEXT)
+    d.text((cx + 34, cy), "안경 연결됨 (1대) · 매물 찾는 중 · 1일 간격", font=f_body, fill=TEXT)
     # 두 상태 모두 켜져 있으므로 두 버튼 다 빨간 '연결 중지' / '매물 찾기 종료'
     by = cy + 60
     btn_w = (W - pad - 32 - cx - 16) / 2
@@ -224,7 +225,7 @@ def build_phone_preview():
     y += ch + 26
 
     # 2) 조건 설정 카드
-    ch = 1070
+    ch = 1130
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "조건 설정", font=f_card_title, fill=TEXT)
@@ -256,9 +257,10 @@ def build_phone_preview():
     cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["3%", "5%", "7%", "10%"], 1) + 18
     d.text((cx, cy), "전용면적→공급면적 환산 평형(전용/0.74) 기준 · 84.97㎡ = 35평형", font=f_small, fill=DIM)
     cy += 54
-    d.text((cx, cy), "자동 스캔 간격", font=f_label, fill=DIM)
+    d.text((cx, cy), "자동 스캔 간격 (일 단위)", font=f_label, fill=DIM)
     cy += 40
-    chip_row(d, cx, cy, W - 2 * (pad + 32), ["15분", "30분", "1시간", "수동"], 0)
+    cy = chip_row(d, cx, cy, W - 2 * (pad + 32), ["하루", "일주일", "수동입력", "끄기"], 0) + 20
+    d.text((cx, cy), "현재 1일 간격 (24시간)", font=f_small, fill=DIM)
     y += ch + 26
 
     # 3) API 키 카드 (v1.3 — 카카오 키 추가)
@@ -411,7 +413,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.3)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), "최신 버전 사용 중 (v1.4)", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -436,16 +438,72 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.3 (versionCode 4) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.4 (versionCode 5) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_3.png")
+    out = os.path.join(OUT, "preview_phone_v1_4.png")
     img.save(out)
     return out
 
 
+
+
+# ─────────────────────── 수동입력 다이얼로그 (v1.4) ───────────────────────
+
+def build_manual_dialog_preview():
+    """「수동입력」을 눌렀을 때 열리는 「자동 스캔 간격 직접 입력」 다이얼로그."""
+    W, H = 1080, 940
+    img = Image.new("RGB", (W, H), "#D9DDE3")
+    d = ImageDraw.Draw(img)
+    f_title = font(SANS, 44)
+    f_body = font(SANS, 30)
+    f_input = font(SANS, 40)
+    f_btn = font(SANS, 34)
+
+    dx0, dy0, dx1, dy1 = 90, 90, W - 90, H - 170
+    rounded(d, [dx0, dy0, dx1, dy1], radius=32, fill=SURFACE, outline=DIVIDER)
+    cx = dx0 + 48
+    inner = dx1 - 48
+    cy = dy0 + 44
+    d.text((cx, cy), "자동 스캔 간격 직접 입력", font=f_title, fill=TEXT)
+    cy += 78
+    for line in wrap_draw(
+            d,
+            "며칠마다 매물을 찾을지 1~365 사이로 입력하세요. (예: 3일, 14일, 30일)",
+            f_body, inner - cx):
+        d.text((cx, cy), line, font=f_body, fill=DIM)
+        cy += 44
+    cy += 26
+    # 입력칸 (커서 포함)
+    rounded(d, [cx, cy, inner, cy + 104], radius=16, fill="#F9FAFB", outline=PRIMARY, width=3)
+    d.text((cx + 24, cy + 28), "14", font=f_input, fill=TEXT)
+    caret_x = cx + 24 + d.textlength("14", font=f_input) + 4
+    d.line([caret_x, cy + 26, caret_x, cy + 78], fill=PRIMARY, width=3)
+    d.text((inner - 190, cy + 34), "일 수 (1~365)", font=font(SANS, 24), fill="#9CA3AF")
+    cy += 128
+    d.text((cx, cy), "빈칸 · 0 · 음수 · 365 초과는 저장되지 않습니다", font=font(SANS, 24), fill=DIM)
+    cy += 52
+    d.text((cx, cy), "저장하면 「현재 14일 간격 (336시간)」으로 바뀝니다", font=font(SANS, 24), fill=DIM)
+
+    # 버튼
+    by = dy1 - 140
+    d.line([dx0, by - 20, dx1, by - 20], fill=DIVIDER, width=2)
+    half = (dx1 - dx0) / 2
+    for i, (lab, color) in enumerate((("취소", DIM), ("저장", PRIMARY))):
+        bx0 = dx0 + i * half
+        tw = d.textlength(lab, font=f_btn)
+        d.text((bx0 + half / 2 - tw / 2, by + 26), lab, font=f_btn, fill=color)
+
+    d.text((90, H - 128), "폰 화면 · 자동 스캔 간격 「수동입력」", font=font(SANS, 26), fill="#4B5563")
+    d.text((90, H - 88), "1~365일 사이 정수만 저장됩니다 (0일은 「끄기」 칩 사용)", font=font(SANS, 24), fill="#4B5563")
+
+    out = os.path.join(OUT, "preview_phone_v1_4_manual.png")
+    img.save(out)
+    return out
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     print(build_phone_preview())
+    print(build_manual_dialog_preview())
     print(build_glasses_preview())

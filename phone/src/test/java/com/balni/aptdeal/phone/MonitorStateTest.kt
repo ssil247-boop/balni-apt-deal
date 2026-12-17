@@ -21,7 +21,7 @@ class MonitorStateTest {
         assertFalse(s.scanActive)
         assertFalse(s.serviceNeeded)
         assertEquals("안경 미연결", s.glassesLabel)
-        assertEquals("안경 미연결 · 매물 찾기 꺼짐", s.statusLine(15))
+        assertEquals("안경 미연결 · 매물 찾기 꺼짐", s.statusLine(1))
     }
 
     @Test
@@ -52,21 +52,21 @@ class MonitorStateTest {
         assertFalse(s.glassesLinkOn)
         assertTrue(s.serviceNeeded)
         assertEquals("안경 미연결", s.glassesLabel)
-        assertEquals("매물 찾는 중 · 15분 간격", s.scanLabel(15))
-        assertEquals("안경 미연결 · 매물 찾는 중 · 15분 간격", s.statusLine(15))
+        assertEquals("매물 찾는 중 · 1일 간격", s.scanLabel(1))
+        assertEquals("안경 미연결 · 매물 찾는 중 · 1일 간격", s.statusLine(1))
         // 수동 스캔(간격 0)
         assertEquals("매물 찾는 중 · 수동 스캔", s.scanLabel(0))
 
         s = s.stopScan()
         assertFalse(s.scanActive)
         assertFalse(s.serviceNeeded)
-        assertEquals("안경 미연결 · 매물 찾기 꺼짐", s.statusLine(15))
+        assertEquals("안경 미연결 · 매물 찾기 꺼짐", s.statusLine(1))
     }
 
     @Test
     fun `둘 다 켜면 한쪽만 꺼도 나머지는 유지된다`() {
         var s = MonitorState().connectGlasses().onClientCount(1).startScan()
-        assertEquals("안경 연결됨 (1대) · 매물 찾는 중 · 15분 간격", s.statusLine(15))
+        assertEquals("안경 연결됨 (1대) · 매물 찾는 중 · 7일 간격", s.statusLine(7))
         assertTrue(s.serviceNeeded)
 
         // 매물 찾기만 종료 → 안경 연결은 유지
@@ -75,7 +75,7 @@ class MonitorStateTest {
         assertTrue(s.glassesLinkOn)
         assertEquals(1, s.glassesCount)
         assertTrue(s.serviceNeeded)
-        assertEquals("안경 연결됨 (1대) · 매물 찾기 꺼짐", s.statusLine(15))
+        assertEquals("안경 연결됨 (1대) · 매물 찾기 꺼짐", s.statusLine(7))
 
         // 다시 매물 찾기 시작 → 안경 연결 유지한 채 둘 다
         s = s.startScan()
@@ -86,7 +86,7 @@ class MonitorStateTest {
         assertFalse(s.glassesLinkOn)
         assertTrue(s.scanActive)
         assertTrue(s.serviceNeeded)
-        assertEquals("안경 미연결 · 매물 찾는 중 · 15분 간격", s.statusLine(15))
+        assertEquals("안경 미연결 · 매물 찾는 중 · 1일 간격", s.statusLine(1))
     }
 
     @Test

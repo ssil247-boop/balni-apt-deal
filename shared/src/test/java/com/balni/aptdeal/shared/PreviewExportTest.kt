@@ -67,7 +67,7 @@ object HudLayoutManagerJson {
     fun build(alert: DealAlert, detail: Boolean, width: Int, height: Int): String {
         val frame = HudLayoutEngine.build(
             alert = alert,
-            status = ScanStatus(scanLabel = "15분", count = 1, message = "급매 후보 1건"),
+            status = ScanStatus(scanLabel = "1일", count = 1, message = "급매 후보 1건"),
             index = 0,
             total = 1,
             btConnected = true,

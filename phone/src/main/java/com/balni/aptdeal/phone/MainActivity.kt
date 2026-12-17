@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -23,6 +24,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.balni.aptdeal.shared.calc.ScanInterval
 import com.balni.aptdeal.shared.calc.TradeWindow
 import com.balni.aptdeal.shared.calc.WonFormat
 import com.balni.aptdeal.shared.link.DealLinks
@@ -62,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var areaGroup: android.widget.RadioGroup
     private lateinit var thresholdGroup: android.widget.RadioGroup
     private lateinit var intervalGroup: android.widget.RadioGroup
+    private lateinit var intervalHint: TextView
     private lateinit var inputDataKey: EditText
     private lateinit var inputNaverId: EditText
     private lateinit var inputNaverSecret: EditText
@@ -118,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         areaGroup = findViewById(R.id.areaGroup)
         thresholdGroup = findViewById(R.id.thresholdGroup)
         intervalGroup = findViewById(R.id.intervalGroup)
+        intervalHint = findViewById(R.id.intervalHint)
         inputDataKey = findViewById(R.id.inputDataKey)
         inputNaverId = findViewById(R.id.inputNaverId)
         inputNaverSecret = findViewById(R.id.inputNaverSecret)
@@ -138,8 +142,8 @@ class MainActivity : AppCompatActivity() {
 
         areaGroup.check(R.id.areaAll)
         thresholdGroup.check(R.id.thr5)
-        intervalGroup.check(R.id.int15)
         periodGroup.check(R.id.period6)
+        syncIntervalChips()
     }
 
     // ── 설정 불러오기 ───────────────────────────────────────────────────
@@ -163,12 +167,13 @@ class MainActivity : AppCompatActivity() {
             10 -> thresholdGroup.check(R.id.thr10)
             else -> thresholdGroup.check(R.id.thr5)
         }
-        when (prefs.intervalMinutes) {
-            0 -> intervalGroup.check(R.id.intManual)
-            30 -> intervalGroup.check(R.id.int30)
-            60 -> intervalGroup.check(R.id.int60)
-            else -> intervalGroup.check(R.id.int15)
+        when (prefs.intervalDays) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
         }
+        updateIntervalHint()
         inputDataKey.setText(prefs.dataKey)
         inputNaverId.setText(prefs.naverId)
         inputNaverSecret.setText(prefs.naverSecret)
@@ -215,11 +220,11 @@ class MainActivity : AppCompatActivity() {
 
         intervalGroup.setOnCheckedChangeListener { _, id ->
             if (suppressWrites) return@setOnCheckedChangeListener
-            prefs.intervalMinutes = when (id) {
-                R.id.intManual -> 0
-                R.id.int30 -> 30
-                R.id.int60 -> 60
-                else -> 15
+            when (id) {
+                R.id.int1d -> applyIntervalDays(ScanInterval.DEFAULT_DAYS)
+                R.id.int7d -> applyIntervalDays(7)
+                R.id.intOff -> applyIntervalDays(ScanInterval.OFF)
+                R.id.intManual -> showManualIntervalDialog()
             }
         }
 
@@ -466,6 +471,96 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ── v1.4: 자동 스캔 간격 (일 단위) ───────────────────────────────
+
+    /** 저장된 일 수에 맞춰 칩을 다시 고른다 (다이얼로그 취소·마이그레이션 후) */
+    private fun syncIntervalChips() {
+        val previous = suppressWrites
+        suppressWrites = true
+        when (prefs.intervalDays) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
+        }
+        suppressWrites = previous
+    }
+
+    private fun updateIntervalHint() {
+        val days = prefs.intervalDays
+        val base = ScanInterval.detailLabel(days)
+        val migrated = prefs.lastIntervalMigration
+        intervalHint.text = if (migrated != null && migrated > 0) {
+            "$base · 이전 ${migrated}분 간격을 하루로 바꿨습니다"
+        } else {
+            base
+        }
+    }
+
+    /** 간격 저장 → 칩·안내줄 갱신 → 돌고 있는 스캔의 다음 시각을 새 간격으로 */
+    private fun applyIntervalDays(days: Int) {
+        val value = ScanInterval.coerce(days)
+        prefs.intervalDays = value
+        val previous = suppressWrites
+        suppressWrites = true
+        when (value) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
+        }
+        suppressWrites = previous
+        updateIntervalHint()
+        DealMonitorService.rescheduleInterval(this)
+        refreshRunningState()
+        Toast.makeText(this, ScanInterval.detailLabel(value), Toast.LENGTH_SHORT).show()
+    }
+
+    /** 「수동입력」 — 1~365일을 직접 입력받아 저장한다. 빈칸·0·음수·초과는 거부 */
+    private fun showManualIntervalDialog() {
+        val current = prefs.intervalDays
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "일 수 (1~365) — 예: 3"
+            setText(if (current > 0) current.toString() else "")
+            setSelectAllOnFocus(true)
+            textSize = 18f
+        }
+        val density = resources.displayMetrics.density
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding((24 * density).toInt(), (8 * density).toInt(), (24 * density).toInt(), 0)
+            addView(
+                input,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("자동 스캔 간격 직접 입력")
+            .setMessage("며칠마다 매물을 찾을지 1~365 사이로 입력하세요. (예: 3일, 14일, 30일)")
+            .setView(container)
+            .setPositiveButton("저장", null)
+            .setNegativeButton("취소") { _, _ -> syncIntervalChips() }
+            .create()
+        dialog.setOnCancelListener { syncIntervalChips() }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val days = ScanInterval.parseDays(input.text.toString())
+                if (days == null) {
+                    input.error = "1~365 사이 숫자를 입력하세요"
+                    Toast.makeText(this, "1~365 사이 숫자만 저장할 수 있습니다", Toast.LENGTH_SHORT).show()
+                } else {
+                    applyIntervalDays(days)
+                    dialog.dismiss()
+                }
+            }
+            input.requestFocus()
+        }
+        dialog.show()
+    }
+
     private fun updatePeriodHint() {
         val window = TradeWindow.of(LocalDate.now(), prefs.period)
         periodHint.text = "${window.label()} 실거래가와 비교"
@@ -565,7 +660,7 @@ class MainActivity : AppCompatActivity() {
         btnGlassesToggle.setBackgroundResource(if (glassesOn) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
 
         statusDot.setBackgroundResource(if (st.serviceNeeded) R.drawable.bg_status_dot_on else R.drawable.bg_status_dot_off)
-        statusText.text = st.statusLine(prefs.intervalMinutes)
+        statusText.text = st.statusLine(prefs.intervalDays)
 
         val last = prefs.lastScanAt
         val message = DealMonitorService.lastMessage.ifBlank { prefs.lastStatus }

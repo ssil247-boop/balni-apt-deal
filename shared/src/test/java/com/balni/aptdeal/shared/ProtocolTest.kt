@@ -56,10 +56,10 @@ class ProtocolTest {
 
     @Test
     fun `상태 메시지`() {
-        val line = DealCodec.encodeStatus(ScanStatus(scanLabel = "15분", count = 3, message = "정상"))
+        val line = DealCodec.encodeStatus(ScanStatus(scanLabel = "1일", count = 3, message = "정상"))
         assertEquals(Protocol.MessageType.STATUS, DealCodec.typeOf(line))
         val status = DealCodec.decodeStatus(line)!!
-        assertEquals("15분", status.scanLabel)
+        assertEquals("1일", status.scanLabel)
         assertEquals(3, status.count)
         assertEquals("정상", status.message)
         assertNull(DealCodec.decodeDeal(line))

@@ -350,25 +350,34 @@
                 android:orientation="horizontal">
 
                 <RadioButton
-                    android:id="@+id/int15"
+                    android:id="@+id/int1d"
                     style="@style/Chip"
-                    android:text="15분" />
+                    android:text="하루" />
 
                 <RadioButton
-                    android:id="@+id/int30"
+                    android:id="@+id/int7d"
                     style="@style/Chip"
-                    android:text="30분" />
-
-                <RadioButton
-                    android:id="@+id/int60"
-                    style="@style/Chip"
-                    android:text="1시간" />
+                    android:text="일주일" />
 
                 <RadioButton
                     android:id="@+id/intManual"
                     style="@style/Chip"
-                    android:text="수동" />
+                    android:text="수동입력" />
+
+                <RadioButton
+                    android:id="@+id/intOff"
+                    style="@style/Chip"
+                    android:text="끄기" />
             </RadioGroup>
+
+            <TextView
+                android:id="@+id/intervalHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="현재 1일 간격 (24시간)"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- API 키 -->

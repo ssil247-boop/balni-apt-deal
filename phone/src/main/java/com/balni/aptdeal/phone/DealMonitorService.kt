@@ -14,6 +14,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.balni.aptdeal.shared.calc.ScanInterval
 import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.protocol.ApkStartInfo
 import com.balni.aptdeal.shared.protocol.DealAlert
@@ -58,6 +59,7 @@ class DealMonitorService : Service() {
         const val ACTION_VOICE_START = "com.balni.aptdeal.phone.VOICE_START"
         const val ACTION_VOICE_CANCEL = "com.balni.aptdeal.phone.VOICE_CANCEL"
         const val ACTION_SYNC_SETTINGS = "com.balni.aptdeal.phone.SYNC_SETTINGS"
+        const val ACTION_RESYNC_INTERVAL = "com.balni.aptdeal.phone.RESYNC_INTERVAL"
         const val EXTRA_ALERT = "alertJson"
         const val ACTION_STATE = "com.balni.aptdeal.phone.STATE"
 
@@ -150,6 +152,14 @@ class DealMonitorService : Service() {
             )
         }
 
+        /** v1.4 — 스캔 간격(일)을 바꿨을 때 다음 스캔 시각을 새 간격으로 다시 잡는다 */
+        fun rescheduleInterval(context: Context) {
+            if (!state.scanActive) return
+            context.startService(
+                Intent(context, DealMonitorService::class.java).setAction(ACTION_RESYNC_INTERVAL)
+            )
+        }
+
         private fun startForegroundish(context: Context, action: String) {
             val intent = Intent(context, DealMonitorService::class.java).setAction(action)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
@@ -176,13 +186,13 @@ class DealMonitorService : Service() {
     private val scanTicker = object : Runnable {
         override fun run() {
             if (!state.scanActive) return
-            val interval = prefs.intervalMinutes
-            if (interval > 0 && System.currentTimeMillis() >= nextScanAt) {
-                nextScanAt = System.currentTimeMillis() + interval * 60_000L
+            val days = prefs.intervalDays
+            if (ScanSchedule.isDue(System.currentTimeMillis(), nextScanAt, days)) {
+                nextScanAt = ScanSchedule.nextScanAt(System.currentTimeMillis(), days)
                 runScan(auto = true)
             }
             updateNotification()
-            if (state.scanActive) handler.postDelayed(this, 15_000L)
+            if (state.scanActive) handler.postDelayed(this, ScanSchedule.TICK_MS)
         }
     }
 
@@ -262,6 +272,7 @@ class DealMonitorService : Service() {
             ACTION_SYNC_SETTINGS -> {
                 sendSettings()
             }
+            ACTION_RESYNC_INTERVAL -> rescheduleIntervalInternal()
             else -> startScanInternal()
         }
         return if (state.serviceNeeded) START_STICKY else START_NOT_STICKY
@@ -336,13 +347,33 @@ class DealMonitorService : Service() {
         state = state.startScan()
         ensureForeground()
         acquireWakeLock()
-        nextScanAt = System.currentTimeMillis() + 3_000L   // 시작 직후 한 번 스캔
+        nextScanAt = ScanSchedule.firstScanAt(System.currentTimeMillis())   // 시작 직후 한 번 스캔
         handler.removeCallbacks(scanTicker)
-        handler.postDelayed(scanTicker, 3_000L)
-        lastMessage = "매물 찾기 시작 (${prefs.intervalMinutes}분 간격)"
+        handler.postDelayed(scanTicker, ScanSchedule.FIRST_SCAN_DELAY_MS)
+        lastMessage = "매물 찾기 시작 (${ScanInterval.intervalLabel(prefs.intervalDays)})"
         updateNotification()
         broadcastState()
-        Log.i(TAG, "매물 찾기 시작 — ${prefs.intervalMinutes}분 간격")
+        Log.i(
+            TAG,
+            "매물 찾기 시작 — ${ScanInterval.intervalLabel(prefs.intervalDays)} / ${ScanSchedule.intervalText(prefs.intervalDays)}"
+        )
+    }
+
+    /** v1.4 — 일 단위 간격이 바뀌었을 때 다음 스캔 시각을 새 간격으로 다시 잡는다 */
+    private fun rescheduleIntervalInternal() {
+        if (!state.scanActive) {
+            stopIfIdle()
+            return
+        }
+        val days = prefs.intervalDays
+        nextScanAt = ScanSchedule.reschedule(System.currentTimeMillis(), days)
+        lastMessage = if (ScanSchedule.enabled(days)) {
+            "스캔 간격 변경 — ${ScanInterval.intervalLabel(days)} (${ScanSchedule.intervalText(days)})"
+        } else {
+            "자동 스캔 꺼짐 — 「지금 한 번 스캔」만 동작합니다"
+        }
+        publish()
+        Log.i(TAG, "스캔 간격 변경 → ${ScanInterval.intervalLabel(days)}")
     }
 
     private fun stopScanInternal() {
@@ -784,7 +815,7 @@ class DealMonitorService : Service() {
 
     private fun notificationText(): String {
         val glasses = state.glassesLabel
-        val scan = state.scanLabel(prefs.intervalMinutes)
+        val scan = state.scanLabel(prefs.intervalDays)
         val last = if (prefs.lastScanAt > 0 && state.scanActive) {
             " · 마지막 " + SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(prefs.lastScanAt))
         } else ""

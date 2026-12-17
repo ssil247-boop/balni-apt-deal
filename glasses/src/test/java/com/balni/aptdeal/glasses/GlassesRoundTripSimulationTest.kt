@@ -41,9 +41,9 @@ class GlassesRoundTripSimulationTest {
 
         // 1) 폰이 상태를 보낸다
         state = state.applyPhoneLine(
-            DealCodec.encodeStatus(ScanStatus(scanLabel = "15분", count = 2, message = "스캔 중"))
+            DealCodec.encodeStatus(ScanStatus(scanLabel = "1일", count = 2, message = "스캔 중"))
         )
-        assertEquals("15분", state.status.scanLabel)
+        assertEquals("1일", state.status.scanLabel)
 
         // 2) 급매 알림 두 건
         state = state.applyPhoneLine(DealCodec.encodeDeal(alert("a")))

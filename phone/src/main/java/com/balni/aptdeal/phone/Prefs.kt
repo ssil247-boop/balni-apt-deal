@@ -3,6 +3,7 @@ package com.balni.aptdeal.phone
 import android.content.Context
 import android.content.SharedPreferences
 import com.balni.aptdeal.shared.calc.DealCandidate
+import com.balni.aptdeal.shared.calc.ScanInterval
 import com.balni.aptdeal.shared.calc.TradePeriod
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.RegionCatalog
@@ -40,10 +41,34 @@ class Prefs(context: Context) {
         get() = sp.getFloat(KEY_THRESHOLD, 5f).toDouble()
         set(value) = sp.edit().putFloat(KEY_THRESHOLD, value.toFloat()).apply()
 
-    /** 자동 스캔 간격(분) — 0 이면 수동 */
-    var intervalMinutes: Int
-        get() = sp.getInt(KEY_INTERVAL, 15)
-        set(value) = sp.edit().putInt(KEY_INTERVAL, value).apply()
+    /**
+     * v1.4 — 자동 스캔 간격(일). 0 이면 자동 스캔 안 함(수동).
+     *
+     * v1.3 이하에서는 분 단위(`interval_minutes` = 15·30·60·0)로 저장했다.
+     * 새 키가 없고 옛 키만 있으면 [ScanInterval.migrateFromMinutes] 로 옮긴다
+     * (분 단위 값은 모두 하루로, 옛 「수동」(0)은 그대로 끄기). 옮긴 뒤에는
+     * 옛 키를 지워 두 번 변환되지 않게 한다.
+     */
+    var intervalDays: Int
+        get() {
+            val stored = sp.getInt(KEY_INTERVAL_DAYS, NO_INTERVAL)
+            val legacyPresent = sp.contains(KEY_INTERVAL_MINUTES)
+            if (stored != NO_INTERVAL) return ScanInterval.coerce(stored)
+            val legacyMinutes = sp.getInt(KEY_INTERVAL_MINUTES, ScanInterval.OFF)
+            val days = ScanInterval.resolveStoredDays(null, legacyMinutes, legacyPresent)
+            sp.edit().putInt(KEY_INTERVAL_DAYS, days).remove(KEY_INTERVAL_MINUTES).apply()
+            lastIntervalMigration = if (legacyPresent) legacyMinutes else null
+            return days
+        }
+        set(value) = sp.edit().putInt(KEY_INTERVAL_DAYS, ScanInterval.coerce(value)).apply()
+
+    /**
+     * 마이그레이션 직후 화면에 안내하기 위한 값 — 옛 분 단위 값(없으면 null).
+     * 앱을 새로 설치했거나 이미 일 단위면 null.
+     */
+    @Volatile
+    var lastIntervalMigration: Int? = null
+        private set
 
     var dataKey: String
         get() = sp.getString(KEY_DATA_KEY, "") ?: ""
@@ -107,7 +132,7 @@ class Prefs(context: Context) {
 
     var scanStatus: ScanStatus
         get() = ScanStatus(
-            scanLabel = if (intervalMinutes <= 0) "수동" else "${intervalMinutes}분",
+            scanLabel = ScanInterval.label(intervalDays),
             count = lastAlerts.size,
             message = lastStatus
         )
@@ -154,7 +179,9 @@ class Prefs(context: Context) {
         private const val KEY_REGIONS = "region_codes"
         private const val KEY_BAND = "area_band"
         private const val KEY_THRESHOLD = "threshold_pct"
-        private const val KEY_INTERVAL = "interval_minutes"
+        private const val KEY_INTERVAL_MINUTES = "interval_minutes"   // v1.3 이하 (분)
+        private const val KEY_INTERVAL_DAYS = "interval_days"          // v1.4 (일)
+        private const val NO_INTERVAL = Int.MIN_VALUE
         private const val KEY_DATA_KEY = "data_go_kr_service_key"
         private const val KEY_NAVER_ID = "naver_client_id"
         private const val KEY_NAVER_SECRET = "naver_client_secret"

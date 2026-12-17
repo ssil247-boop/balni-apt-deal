@@ -34,7 +34,7 @@ class HudLayoutTest {
     private fun assertFrameInBounds(width: Int, height: Int, detail: Boolean, alert: DealAlert?) {
         val frame = HudLayoutEngine.build(
             alert = alert,
-            status = ScanStatus(scanLabel = "15분", count = 3),
+            status = ScanStatus(scanLabel = "1일", count = 3),
             index = 1,
             total = 3,
             btConnected = true,
@@ -96,7 +96,7 @@ class HudLayoutTest {
                 for (voice in listOf(false, true)) {
                     val frame = HudLayoutEngine.build(
                         alert = alert,
-                        status = ScanStatus(scanLabel = "15분", count = 3, message = "청라자이 급매 1건"),
+                        status = ScanStatus(scanLabel = "1일", count = 3, message = "청라자이 급매 1건"),
                         index = 1,
                         total = 3,
                         detail = detail,
@@ -165,6 +165,32 @@ class HudLayoutTest {
     fun `알림이 없을 때 대기 화면도 화면 안에 들어온다`() {
         for ((w, h) in sizes) {
             assertFrameInBounds(w, h, detail = false, alert = null)
+        }
+    }
+
+    @Test
+    fun `v1_4 일 단위 상태줄 - 1일·7일·365일 스캔도 480x640 에서 겹치지 않는다`() {
+        val labels = listOf("1일", "7일", "3일", "30일", "365일", "수동")
+        for (label in labels) {
+            for (detail in listOf(false, true)) {
+                val frame = HudLayoutEngine.build(
+                    alert = DealAlert.sample(),
+                    status = ScanStatus(scanLabel = label, count = 2, message = "스캔 완료 · 급매 후보 1건"),
+                    detail = detail,
+                    width = 480,
+                    height = 640
+                )
+                assertNoOverlap(frame, "$label 일 간격 detail=$detail")
+                // 상태줄 오른쪽 문구가 화면을 넘지 않는다
+                val scanText = frame.texts.first { it.baseline == HudLayoutEngine.STATUS_BASELINE && it.align == com.balni.aptdeal.shared.hud.HudAlign.RIGHT }
+                assertEquals("${label} 스캔", scanText.text)
+                assertTrue("$label 스캔 폭 초과", scanText.x - scanText.estimatedWidth >= -1f)
+                assertTrue("$label 스캔 화면 넘음", scanText.x <= 480f)
+                for (t in frame.texts) {
+                    assertTrue("$label 글자가 위로: '${t.text}'", t.top >= 0f)
+                    assertTrue("$label 글자가 아래로: '${t.text}'", t.bottom <= 640f)
+                }
+            }
         }
     }
 

@@ -68,8 +68,8 @@ class HudStateTest {
 
     @Test
     fun `스캔 상태와 연결 상태를 반영한다`() {
-        val state = HudState().withStatus(ScanStatus(scanLabel = "15분", count = 2)).copy(btConnected = true)
-        assertEquals("15분", state.status.scanLabel)
+        val state = HudState().withStatus(ScanStatus(scanLabel = "1일", count = 2)).copy(btConnected = true)
+        assertEquals("1일", state.status.scanLabel)
         assertTrue(state.btConnected)
         // 알림이 없으면 화면은 대기 상태
         assertEquals(null, state.current)
@@ -80,7 +80,7 @@ class HudStateTest {
         var state = HudState()
             .withAlert(alert("a"))
             .withAlert(alert("b"))
-            .withStatus(ScanStatus(scanLabel = "15분", count = 2))
+            .withStatus(ScanStatus(scanLabel = "1일", count = 2))
             .copy(btConnected = true)
         state = state.toggleDetail()
         assertTrue(state.detail)
@@ -92,7 +92,7 @@ class HudStateTest {
         assertEquals("", state.closingMessage)
         // 연결·상태 정보는 그대로 두고 알림만 비운다
         assertTrue(state.btConnected)
-        assertEquals("15분", state.status.scanLabel)
+        assertEquals("1일", state.status.scanLabel)
         assertEquals(null, state.current)
     }
 
