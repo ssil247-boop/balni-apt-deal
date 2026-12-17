@@ -108,7 +108,7 @@ class DealScanner(
                     lastError = lastError ?: "실거래가 조회 실패 ($region $ym)"
                     continue
                 }
-                records.addAll(page)
+                records.addAll(page.map { withRegion(it, region) })
             }
         }
         if (records.isEmpty() && lastError != null) {
@@ -183,8 +183,15 @@ class DealScanner(
         )
     }
 
-    private fun buildMessage(
-        candidates: List<DealCandidate>,
+    /**
+     * v1.5 — 실거래 응답에는 시·구가 없고 법정동(`umdNm`)만 있다.
+     * 어느 지역(법정동코드)으로 조회했는지를 거래에 붙여 두어야 카드·HUD 에 `인천 서해구 청라동` 을 보여 줄 수 있다.
+     * 테스트·캐시처럼 이미 붙은 값이 있으면 건드리지 않는다.
+     */
+    private fun withRegion(record: TradeRecord, region: Region): TradeRecord =
+        if (record.regionName.isNotBlank()) record else record.copy(regionName = region.fullName)
+
+    private fun buildMessage(        candidates: List<DealCandidate>,
         groupCount: Int,
         thresholdPct: Double,
         quoteMode: Boolean,
@@ -225,7 +232,7 @@ class DealScanner(
         for (region in regions) {
             for (ym in window.yearMonthParams()) {
                 val page = trades.month(region, ym)
-                if (page == null) failed++ else records.addAll(page)
+                if (page == null) failed++ else records.addAll(page.map { withRegion(it, region) })
             }
         }
         if (records.isEmpty()) return ManualCompare(null, "실거래가를 받지 못했습니다 (API 키·지역 확인)")

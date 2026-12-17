@@ -7,6 +7,22 @@
     android:orientation="vertical"
     android:padding="12dp">
 
+    <!-- v1.5 — 시·구·동 위치 배지 (찾은 매물이 어느 동네인지 맨 위에서 바로 보이게) -->
+    <TextView
+        android:id="@+id/cardLocation"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_tag_loc"
+        android:drawablePadding="4dp"
+        android:paddingLeft="8dp"
+        android:paddingTop="3dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="3dp"
+        android:text="인천 서해구 청라동"
+        android:textColor="@color/primary_dark"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -17,6 +33,7 @@
             android:id="@+id/cardAptName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:layout_weight="1"
             android:text="단지명"
             android:textColor="@color/text"

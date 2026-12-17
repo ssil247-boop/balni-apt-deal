@@ -69,6 +69,7 @@ object DealDropDetector {
                 aptName = group.aptName,
                 excluUseAr = group.excluUseAr,
                 askingWon = recentLowWon,
+                location = group.location,
                 bargain = bargain,
                 mode = DealMode.TRADE_DROP,
                 recentTrades = group.sortedDesc.take(5),

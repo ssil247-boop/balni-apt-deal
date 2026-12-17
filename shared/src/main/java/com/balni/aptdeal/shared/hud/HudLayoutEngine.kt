@@ -84,6 +84,17 @@ object HudLayoutEngine {
         return w * sizePx
     }
 
+    /**
+     * 한 줄에 **자를 필요 없이** 들어가는 글자 크기를 찾는다 (v1.5).
+     * 위치(시·구·동)처럼 "빠짐없이 보여야 하는" 짧은 한 줄에 쓴다 — 넘치면 말줄임 대신 글자를 줄인다.
+     */
+    fun fitSize(text: String, maxWidth: Float, preferred: Float, minimum: Float = 11f): Float {
+        if (text.isBlank() || maxWidth <= 0f) return preferred
+        var size = preferred
+        while (size > minimum && estimateWidth(text, size) > maxWidth) size -= 0.5f
+        return size
+    }
+
     /** 폭에 맞춰 줄바꿈(공백 우선, 없으면 글자 단위). */
     fun wrap(text: String, maxWidth: Float, sizePx: Float, maxLines: Int = 2): List<String> {
         if (text.isBlank()) return emptyList()
@@ -243,6 +254,14 @@ object HudLayoutEngine {
         val counter = if (total > 1) "  ${(index % total) + 1}/$total" else ""
         val title = if (alert.isDrop) "[실거래 급락]" else "[급매 알림]"
         put(title + counter, 22f * scale, HudShade.BRIGHT, bold = true)
+
+        // ── 시·구·동 위치 (v1.5 — 요약·상세 모두) ──────────────────
+        val locationText = alert.locationLine()
+        if (locationText.isNotBlank()) {
+            val line = "위치 $locationText"
+            val locSize = fitSize(line, contentW, 17f * scale, 11f * scale)
+            put(line, locSize, HudShade.BRIGHT, bold = true, advance = locSize * 1.25f)
+        }
 
         // ── 단지명 (길면 2줄) ────────────────────────────────────────
         for (line in wrap(alert.aptName, contentW, 29f * scale, 2)) {

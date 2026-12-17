@@ -47,6 +47,8 @@ object Protocol {
     /** v1.3 — 이 후보를 어떻게 찾았는지 (quote / drop) */
     const val MODE = "mode"
     const val DROP_MONTHS = "dropMonths"
+    /** v1.5 — 시·구·동 위치 — 예: `인천 서해구 청라동` */
+    const val LOCATION = "loc"
 
     // v1.2 — 안경 앱 펌업(APK 전송)과 버전 교환
     /** 앱 versionCode (안경 → 폰: version_info, 폰 → 안경: apk_start) */
@@ -162,11 +164,30 @@ data class DealAlert(
     /** v1.3 — 호가 비교(quote) / 실거래 급락(drop) */
     val mode: DealMode = DealMode.QUOTE,
     /** 실거래 급락 모드에서 '최근'으로 본 개월 수 */
-    val dropMonths: Int = 0
+    val dropMonths: Int = 0,
+    /** v1.5 — 시·구·동 위치 — 예: `인천 서해구 청라동` (모르면 빈 문자열) */
+    val location: String = ""
 ) {
     val isLower: Boolean get() = diffWon > 0L
 
     val isDrop: Boolean get() = mode == DealMode.TRADE_DROP
+
+    /** 위치가 있을 때만 카드·HUD 한 줄 — 없으면 빈 문자열 (v1.5) */
+    fun locationLine(): String = location.trim()
+
+    /** 안경 TTS 로 읽는 한 문장 — 시·구·동을 함께 읽는다 (v1.5) */
+    fun speakText(): String {
+        val title = if (isDrop) "실거래 급락 알림" else "급매 알림"
+        val where = locationLine().takeIf { it.isNotBlank() }?.let { "$it. " }.orEmpty()
+        val direction = when {
+            isDrop -> "직전 평균 대비 ${pctText()}퍼센트 낮음"
+            diffWon > 0L -> "기준 실거래가 대비 ${pctText()}퍼센트 낮음"
+            diffWon == 0L -> "기준 실거래가와 같음"
+            else -> "기준 실거래가보다 높음"
+        }
+        return "$title. $where${aptName}. ${pyeong}평형. " +
+            "${if (isDrop) priceLabel() else "매물"} ${WonFormat.format(askingWon)}. $direction."
+    }
 
     /** 안경 HUD 2번째 줄 — "24평형 · 59.92㎡" */
     fun areaLine(): String = if (excluUseAr > 0) "${pyeong}평형 · ${AreaCalc.formatM2(excluUseAr)}㎡" else typeLabel
@@ -225,7 +246,8 @@ data class DealAlert(
                     it.dealDate.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) to it.dealAmountWon
                 },
                 mode = c.mode,
-                dropMonths = c.dropMonths
+                dropMonths = c.dropMonths,
+                location = c.location
             )
         }
 
@@ -242,6 +264,7 @@ data class DealAlert(
                 baseDate = "2026.11.18",
                 diffWon = 55_000_000,
                 diffPct = 6.47,
+                location = "인천 연수구 송도동",
                 review = "역 5분·주차 넉넉, 관리 상태 좋다는 실거주 후기가 많습니다",
                 reviewDetail = "지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다. 학군도 무난하다는 글이 많습니다.",
                 sampleCount = 7,
@@ -269,6 +292,7 @@ data class DealAlert(
                 baseDate = "2026.09.28",
                 diffWon = 32_000_000,
                 diffPct = 5.06,
+                location = "인천 서해구 청라동",
                 review = "",
                 sampleCount = 4,
                 thresholdPct = 5.0,
@@ -318,6 +342,7 @@ object DealCodec {
         sb.append(q(Protocol.TIME)).append(':').append(alert.timeMs).append(',')
         sb.append(q(Protocol.MODE)).append(':').append(q(alert.mode.code)).append(',')
         sb.append(q(Protocol.DROP_MONTHS)).append(':').append(alert.dropMonths).append(',')
+        sb.append(q(Protocol.LOCATION)).append(':').append(q(alert.location)).append(',')
         sb.append(q(Protocol.TRADES)).append(":[")
         alert.recentTrades.forEachIndexed { index, (date, price) ->
             if (index > 0) sb.append(',')
@@ -486,7 +511,8 @@ object DealCodec {
             timeMs = map.num(Protocol.TIME).toLong(),
             recentTrades = trades,
             mode = DealMode.fromCode(map.str(Protocol.MODE)),
-            dropMonths = map.num(Protocol.DROP_MONTHS).toInt()
+            dropMonths = map.num(Protocol.DROP_MONTHS).toInt(),
+            location = map.str(Protocol.LOCATION)
         )
     }
 

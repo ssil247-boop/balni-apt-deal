@@ -2,6 +2,7 @@ package com.balni.aptdeal.shared.calc
 
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.AreaCalc
+import com.balni.aptdeal.shared.model.DealLocation
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -19,7 +20,12 @@ data class TradeRecord(
     val umdNm: String = "",
     val buildYear: Int = 0,
     /** 해제된 거래(`cdealType`)면 true — 기준가에서 제외한다 */
-    val canceled: Boolean = false
+    val canceled: Boolean = false,
+    /**
+     * 이 거래를 받아 온 선택 지역의 표시 이름 — 예: `인천 서해구` (v1.5).
+     * 응답에는 시·구가 없어 스캐너가 월별 조회 때 붙여 준다. 모르면 빈 문자열.
+     */
+    val regionName: String = ""
 ) {
     val areaInfo: com.balni.aptdeal.shared.model.AreaInfo get() = AreaCalc.info(excluUseAr)
 }
@@ -28,11 +34,18 @@ data class TradeRecord(
 data class ComplexGroup(
     val aptName: String,
     val excluUseAr: Double,
-    val records: List<TradeRecord>
+    val records: List<TradeRecord>,
+    /** 이 단지·타입 거래들의 선택 지역 이름 — 예: `인천 서해구` (v1.5) */
+    val regionName: String = "",
+    /** 법정동 — 예: `청라동` (v1.5) */
+    val umdNm: String = ""
 ) {
     val areaKey: String get() = AreaCalc.areaKey(excluUseAr)
     val key: String get() = "$aptName|$areaKey"
     val areaInfo: com.balni.aptdeal.shared.model.AreaInfo get() = AreaCalc.info(excluUseAr)
+
+    /** 화면·HUD 에 쓰는 한 줄 위치 — 예: `인천 서해구 청라동` (v1.5) */
+    val location: String get() = DealLocation.format(regionName, umdNm)
     /** 최신 거래순 */
     val sortedDesc: List<TradeRecord> get() = records.sortedByDescending { it.dealDate }
 }
@@ -101,6 +114,8 @@ data class DealCandidate(
     val excluUseAr: Double,
     /** 호가 모드에서는 매물 호가, 실거래 급락 모드에서는 최근 최저 실거래가 */
     val askingWon: Long,
+    /** 시·구·동 위치 — 예: `인천 서해구 청라동` (v1.5) */
+    val location: String = "",
     val bargain: Bargain,
     /** 실거주 후기 한 줄 요약(없으면 빈 문자열) */
     val review: String = "",
@@ -135,7 +150,9 @@ object DealAnalyzer {
                 ComplexGroup(
                     aptName = head.aptName.trim(),
                     excluUseAr = head.excluUseAr,
-                    records = list
+                    records = list,
+                    regionName = list.firstOrNull { it.regionName.isNotBlank() }?.regionName.orEmpty(),
+                    umdNm = list.firstOrNull { it.umdNm.isNotBlank() }?.umdNm.orEmpty()
                 )
             }
             .sortedWith(compareBy({ it.aptName }, { it.excluUseAr }))
@@ -208,6 +225,7 @@ object DealAnalyzer {
             aptName = group.aptName,
             excluUseAr = group.excluUseAr,
             askingWon = askingWon,
+            location = group.location,
             bargain = compare(askingWon, bm, thresholdPct),
             recentTrades = group.sortedDesc.take(5)
         )

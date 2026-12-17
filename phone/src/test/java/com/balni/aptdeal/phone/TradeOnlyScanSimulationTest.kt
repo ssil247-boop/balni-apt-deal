@@ -37,11 +37,12 @@ class TradeOnlyScanSimulationTest {
         }
     }
 
-    private fun record(name: String, area: Double, manWon: Long, date: String) = TradeRecord(
+    private fun record(name: String, area: Double, manWon: Long, date: String, umdNm: String = "청라동") = TradeRecord(
         aptName = name,
         excluUseAr = area,
         dealAmountWon = manWon * 10_000L,
-        dealDate = LocalDate.parse(date)
+        dealDate = LocalDate.parse(date),
+        umdNm = umdNm
     )
 
     /** 서해구 청라자이 타입 두 개 — 하나는 급락, 하나는 보합 */
@@ -166,6 +167,31 @@ class TradeOnlyScanSimulationTest {
         // 같은 단지·타입이 급락 후보로 중복되지 않는다
         assertEquals(1, result.alerts.count { it.aptName == "청라자이" && it.pyeong == 44 })
         assertTrue(result.message.contains("급매 후보"))
+    }
+
+    @Test
+    fun `v1_5 급락 후보에는 서해구 청라동이 붙어 HUD·음성 안내까지 간다`() {
+        val alert = DealScanner(FakeTrades(chunraTrades()), EmptyBlogSource, today)
+            .scan(listOf(seohae), 6, AreaBand.ALL, 5.0).alerts.first()
+        assertEquals("인천 서해구 청라동", alert.location)
+
+        val decoded = DealCodec.decodeDeal(DealCodec.encodeDeal(alert))!!
+        assertEquals("인천 서해구 청라동", decoded.location)
+        for ((w, h) in listOf(480 to 480, 480 to 640)) {
+            for (detail in listOf(false, true)) {
+                val frame = HudLayoutEngine.build(decoded, detail = detail, width = w, height = h)
+                assertTrue(
+                    "${w}x$h detail=$detail 위치줄 없음",
+                    frame.lines().any { it == "위치 인천 서해구 청라동" }
+                )
+            }
+        }
+        assertTrue(alert.speakText().startsWith("실거래 급락 알림. 인천 서해구 청라동. 청라자이."))
+        // 폰 카드도 위치가 첫 줄
+        assertEquals(
+            "인천 서해구 청라동",
+            com.balni.aptdeal.shared.ui.DealCardTexts.lines(alert).first()
+        )
     }
 
     @Test

@@ -195,6 +195,83 @@ class HudLayoutTest {
     }
 
     @Test
+    fun `v1_5 요약·상세 화면 모두에 시·구·동이 보인다`() {
+        val alerts = listOf(
+            DealAlert.sample().copy(location = "인천 서해구 청라동"),
+            DealAlert.sampleDrop().copy(location = "인천 서해구 청라동"),
+            longNameAlert.copy(location = "경기 용인시 수지구 상현동")
+        )
+        for (alert in alerts) {
+            for ((w, h) in sizes) {
+                for (detail in listOf(false, true)) {
+                    val frame = HudLayoutEngine.build(alert, detail = detail, width = w, height = h)
+                    val label = "${alert.aptName} ${w}x$h detail=$detail"
+                    val loc = frame.texts.firstOrNull { it.text.startsWith("위치 ") }
+                    assertTrue("$label 위치줄이 없다: ${frame.lines()}", loc != null)
+                    assertEquals("$label 위치 문구", "위치 ${alert.location}", loc!!.text)
+                    // 말줄임으로 자르지 않는다 — 폭 안에 그대로 들어간다
+                    assertFalse("$label 위치가 잘렸다", loc.text.contains("…"))
+                    assertTrue("$label 위치 폭 초과", loc.x + loc.estimatedWidth <= w + 1f)
+                    assertTrue("$label 위치 오른쪽", loc.estimatedWidth <= loc.maxWidth + 1f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `v1_5 480x640 긴 지명에서도 위치줄이 겁치지 않는다`() {
+        val longLocation = "경기 용인시 수지구 상현동"
+        val alerts = listOf(
+            DealAlert.sample().copy(location = longLocation),
+            DealAlert.sampleDrop().copy(location = longLocation),
+            longNameAlert.copy(location = longLocation)
+        )
+        for (alert in alerts) {
+            for (detail in listOf(false, true)) {
+                for (voice in listOf(false, true)) {
+                    val frame = HudLayoutEngine.build(
+                        alert = alert,
+                        status = ScanStatus(scanLabel = "1", count = 2, message = "스캔 완료"),
+                        index = 1,
+                        total = 2,
+                        detail = detail,
+                        voiceEnabled = voice,
+                        width = 480,
+                        height = 640
+                    )
+                    val label = "${alert.aptName} detail=$detail voice=$voice"
+                    assertNoOverlap(frame, label)
+                    assertTrue("$label 위치줄", frame.texts.any { it.text == "위치 $longLocation" })
+                    for (t in frame.texts) {
+                        assertTrue("$label 위로: '${t.text}'", t.top >= 0f)
+                        assertTrue("$label 아래로: '${t.text}'", t.bottom <= 640f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `v1_5 위치를 모르면 위치줄을 비우고 나머지가 올라온다`() {
+        val noLocation = DealAlert.sample().copy(location = "")
+        val frame = HudLayoutEngine.build(noLocation, width = 480, height = 480)
+        assertFalse(frame.texts.any { it.text.startsWith("위치 ") })
+        // 단지명·가격은 그대로 보인다
+        assertTrue(frame.lines().any { it.contains(noLocation.aptName) })
+        assertTrue(frame.lines().any { it.contains("7억 9,500만원") })
+        assertTrue(frame.texts.all { it.top >= 0f && it.bottom <= 480f })
+    }
+
+    @Test
+    fun `v1_5 위치 글자 크기는 폭에 맞춰 줄어든다`() {
+        val narrow = HudLayoutEngine.fitSize("위치 경기 용인시 수지구 상현동", 200f, 20f)
+        assertTrue("좁은 폭에서도 글자가 너무 작아지면 안 된다: $narrow", narrow < 20f && narrow >= 11f)
+        assertTrue(HudLayoutEngine.estimateWidth("위치 경기 용인시 수지구 상현동", narrow) <= 200f)
+        // 넓으면 그대로 둔다
+        assertEquals(20f, HudLayoutEngine.fitSize("위치 청라동", 440f, 20f), 0.001f)
+    }
+
+    @Test
     fun `상태줄은 안경 상단 바 아래 y60`() {
         val frame = HudLayoutEngine.build(DealAlert.sample(), width = 480, height = 480)
         assertEquals(60f, frame.topMargin, 0.001f)

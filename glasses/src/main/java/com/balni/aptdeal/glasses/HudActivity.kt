@@ -23,7 +23,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.balni.aptdeal.shared.calc.WonFormat
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.VoiceStatus
 import com.balni.aptdeal.shared.update.ApkTransfer
@@ -177,10 +176,8 @@ class HudActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun speak(alert: DealAlert) {
         if (!ttsReady || alert.id == lastSpokenId) return
         lastSpokenId = alert.id
-        val direction = if (alert.isLower) "${alert.pctText()}퍼센트 낮음" else "기준가보다 높음"
-        val text = "급매 알림. ${alert.aptName}. ${alert.pyeong}평형. " +
-            "매물 ${WonFormat.format(alert.askingWon)}. 기준 실거래가 대비 $direction."
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "deal_alert")
+        // v1.5 — 시·구·동까지 함께 읽는다 (문구는 shared 의 speakText 하나로 맞춘다)
+        tts?.speak(alert.speakText(), TextToSpeech.QUEUE_FLUSH, null, "deal_alert")
     }
 
     /** v1.2 — 음성 명령 확인·안내를 짧게 읽어 준다 */

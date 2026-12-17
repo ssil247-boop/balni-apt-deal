@@ -158,6 +158,41 @@ class GlassesRoundTripSimulationTest {
     }
 
     @Test
+    fun `v1_5 폰이 보낸 시·구·동이 안경 HUD 요약·상세에 모두 그려진다`() {
+        val location = "경기 용인시 수지구 상현동"
+        var state = HudState().copy(btConnected = true)
+        state = state.applyPhoneLine(
+            DealCodec.encodeDeal(DealAlert.sample().copy(aptName = "상현마을래미안", location = location))
+        )
+        assertEquals(location, state.current?.location)
+
+        for ((w, h) in listOf(480 to 480, 480 to 640, 640 to 480)) {
+            for (detail in listOf(false, true)) {
+                val frame = HudLayoutEngine.build(
+                    alert = state.current,
+                    status = state.status,
+                    index = state.index,
+                    total = state.alerts.size,
+                    btConnected = true,
+                    detail = detail,
+                    width = w,
+                    height = h
+                )
+                val label = "${w}x$h detail=$detail"
+                assertTrue("$label 위치줄 없음: ${frame.lines()}", frame.lines().any { it == "위치 $location" })
+                for (t in frame.texts) {
+                    assertTrue("$label 위로: '${t.text}'", t.top >= 0f)
+                    assertTrue("$label 아래로: '${t.text}'", t.bottom <= h)
+                    if (t.align == HudAlign.RIGHT) assertTrue("$label 오른쪽", t.x <= w)
+                    else assertTrue("$label 폭: '${t.text}'", t.x + t.estimatedWidth <= w + 1f)
+                }
+            }
+        }
+        // TTS 도 위치를 먼저 읽는다
+        assertTrue(state.current!!.speakText().contains(location))
+    }
+
+    @Test
     fun `시뮬레이션 — 음성 제어를 끄면 탭 안내가 다음 알림으로 돌아간다`() {
         val frame = HudLayoutEngine.build(
             alert = alert("a"),

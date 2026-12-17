@@ -351,6 +351,53 @@ class EndToEndSimulationTest {
         assertNull(DealCodec.decodeSettings(DealCodec.encodeSettings(SettingsMessage(true)).replace("settings", "status")))
     }
 
+    // ── 8. v1.5 위치 표시 ────────────────────────────────────────
+
+    @Test
+    fun `시뮬레이션 12 — 찾은 매물의 시·구·동이 폰 카드·안경 HUD·음성 안내까지 간다`() {
+        val record = com.balni.aptdeal.shared.calc.TradeRecord(
+            aptName = "청라자이",
+            excluUseAr = 84.97,
+            dealAmountWon = 850_000_000L,
+            dealDate = java.time.LocalDate.parse("2026-11-18"),
+            umdNm = "청라동",
+            regionName = "인천 서해구"
+        )
+        val group = com.balni.aptdeal.shared.calc.DealAnalyzer.group(listOf(record)).single()
+        assertEquals("인천 서해구 청라동", group.location)
+        val candidate = com.balni.aptdeal.shared.calc.DealAnalyzer.candidate(group, 795_000_000L)!!
+        assertEquals("인천 서해구 청라동", candidate.location)
+
+        // 폰 카드 (위치가 첫 줄)
+        val alert = com.balni.aptdeal.shared.protocol.DealAlert.fromCandidate(candidate)
+        assertEquals(
+            "인천 서해구 청라동",
+            com.balni.aptdeal.shared.ui.DealCardTexts.lines(alert).first()
+        )
+
+        // 폰 → 안경 한 줄
+        val line = DealCodec.encodeDeal(alert)
+        val decoded = DealCodec.decodeDeal(line)!!
+        assertEquals("인천 서해구 청라동", decoded.location)
+
+        // 안경 HUD 요약·상세 (480x480 · 480x640)
+        for ((w, h) in listOf(480 to 480, 480 to 640)) {
+            for (detail in listOf(false, true)) {
+                val frame = com.balni.aptdeal.shared.hud.HudLayoutEngine.build(
+                    alert = decoded, detail = detail, width = w, height = h
+                )
+                assertTrue(
+                    "${w}x$h detail=$detail",
+                    frame.lines().any { it == "위치 인천 서해구 청라동" }
+                )
+                assertTrue("${w}x$h 아래로", frame.texts.all { it.bottom <= h.toFloat() })
+            }
+        }
+
+        // 음성 안내
+        assertTrue(decoded.speakText().startsWith("급매 알림. 인천 서해구 청라동. 청라자이."))
+    }
+
     // ── 7. 한 사이클 전체 ─────────────────────────────────────────
 
     @Test

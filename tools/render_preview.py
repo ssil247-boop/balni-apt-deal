@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 부동산 급매 v1.4 — 예상화면 미리보기 렌더러.
+Balni 부동산 급매 v1.5 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(JSON 으로 내보낸 것)를 그대로 그린다.
   · downloads/balni-apt-deal/hud_480_summary.json
@@ -8,7 +8,7 @@ Balni 부동산 급매 v1.4 — 예상화면 미리보기 렌더러.
 폰 화면은 activity_main.xml / item_deal_card.xml 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  downloads/balni-apt-deal/preview_phone_v1_4.png
+결과:  downloads/balni-apt-deal/preview_phone_v1_5.png
        downloads/balni-apt-deal/preview_phone_v1_4_manual.png
        downloads/balni-apt-deal/preview_glasses_hud_v1.png
 """
@@ -110,7 +110,7 @@ def build_glasses_preview():
         d.rectangle([x - 2, top - 2, x + panel.width + 1, top + panel.height + 1], outline="#2A2F35")
         x += panel.width + gap
     d.text((pad, top + top_h + 14),
-           "상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내",
+           "제목 아래 '위치 시·구·동' 줄 (v1.5) · 상태줄 y=60 (안경 OS 상단 바 회피) · 색 #00FF66 단색 · 검정 바탕 · TTS 동시 안내",
            font=sub, fill=dim)
     out = os.path.join(OUT, "preview_glasses_hud_v1.png")
     img.save(out)
@@ -322,16 +322,22 @@ def build_phone_preview():
     d.text(((W) / 2 - tw / 2, y + 22), lab, font=font(SANS, 32), fill=PRIMARY)
     y += 112
 
-    # 6) 급매 후보 카드 (호가 비교 + v1.3 실거래 급락)
-    ch = 1180
+    # 6) 급매 후보 카드 (호가 비교 + v1.3 실거래 급락, v1.5 위치 배지)
+    ch = 1250
     card(y, ch)
     cy = y + 30
     d.text((cx, cy), "급매 후보", font=f_card_title, fill=TEXT)
     cy += 58
     inner_x2 = W - pad - 32
-    rounded(d, [cx, cy, inner_x2, cy + 470], radius=20, fill="#F9FAFB", outline=DIVIDER)
+    rounded(d, [cx, cy, inner_x2, cy + 520], radius=20, fill="#F9FAFB", outline=DIVIDER)
     ix = cx + 26
     iy = cy + 24
+    # v1.5 — 카드 맨 윗줄 시·구·동 배지 (item_deal_card.xml 의 cardLocation)
+    loc = "인천 연수구 송도동"
+    lw = d.textlength(loc, font=font(SANS, 26)) + 32
+    rounded(d, [ix, iy - 4, ix + lw, iy + 44], radius=12, fill="#EFF3F6", outline="#D8DEE6")
+    d.text((ix + 16, iy + 4), loc, font=font(SANS, 26), fill=PRIMARY_DARK)
+    iy += 56
     d.text((ix, iy), "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
     badge = "6.5% 낮음"
     bw = d.textlength(badge, font=font(SANS, 26)) + 32
@@ -365,10 +371,15 @@ def build_phone_preview():
     tw = d.textlength(lab, font=font(SANS, 24))
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
 
-    # v1.3 — 호가·검색 키 없이 실거래만으로 찾은 급락 카드
-    cy += 490
-    rounded(d, [cx, cy, inner_x2, cy + 470], radius=20, fill="#F9FAFB", outline=DIVIDER)
+    # v1.3 — 호가·검색 키 없이 실거래만으로 찾은 급락 카드 (v1.5: 위치 배지)
+    cy += 540
+    rounded(d, [cx, cy, inner_x2, cy + 520], radius=20, fill="#F9FAFB", outline=DIVIDER)
     iy = cy + 24
+    loc = "인천 서해구 청라동"
+    lw = d.textlength(loc, font=font(SANS, 26)) + 32
+    rounded(d, [ix, iy - 4, ix + lw, iy + 44], radius=12, fill="#EFF3F6", outline="#D8DEE6")
+    d.text((ix + 16, iy + 4), loc, font=font(SANS, 26), fill=PRIMARY_DARK)
+    iy += 56
     d.text((ix, iy), "청라자이", font=font(SANS, 34), fill=TEXT)
     badge = "실거래 급락 5.1%"
     bw = d.textlength(badge, font=font(SANS, 26)) + 32
@@ -413,7 +424,7 @@ def build_phone_preview():
     cy += 106
 
     # v1.2: 업데이트 확인 · 안경 자동 펌업
-    d.text((cx, cy), "최신 버전 사용 중 (v1.4)", font=font(SANS, 28), fill=TEXT)
+    d.text((cx, cy), "최신 버전 사용 중 (v1.5)", font=font(SANS, 28), fill=TEXT)
     cy += 46
     for lab in ("업데이트 확인 · 자동 펌업", "안경 자동 펌업"):
         rounded(d, [cx, cy, inner_x2, cy + 80], radius=22, fill=SURFACE, outline=PRIMARY, width=2)
@@ -438,11 +449,11 @@ def build_phone_preview():
             font(SANS, 23), inner_x2 - cx):
         d.text((cx, cy), line, font=font(SANS, 23), fill=DIM)
         cy += 32
-    d.text((cx, cy + 10), "v1.4 (versionCode 5) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
+    d.text((cx, cy + 10), "v1.5 (versionCode 6) · 개인 개발·테스트용 빌드", font=font(SANS, 23), fill=DIM)
     y += ch + 40
 
     img = img.crop((0, 0, W, min(H, y)))
-    out = os.path.join(OUT, "preview_phone_v1_4.png")
+    out = os.path.join(OUT, "preview_phone_v1_5.png")
     img.save(out)
     return out
 

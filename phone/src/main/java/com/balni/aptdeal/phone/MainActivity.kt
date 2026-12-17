@@ -26,7 +26,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.balni.aptdeal.shared.calc.ScanInterval
 import com.balni.aptdeal.shared.calc.TradeWindow
-import com.balni.aptdeal.shared.calc.WonFormat
 import com.balni.aptdeal.shared.link.DealLinks
 import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.AreaCalc
@@ -34,6 +33,7 @@ import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.model.Sido
 import com.balni.aptdeal.shared.protocol.DealAlert
 import com.balni.aptdeal.shared.protocol.DealCodec
+import com.balni.aptdeal.shared.ui.DealCardTexts
 import com.balni.aptdeal.shared.update.ReleaseInfo
 import com.balni.aptdeal.shared.update.UpdatePolicy
 import java.text.SimpleDateFormat
@@ -689,19 +689,18 @@ class MainActivity : AppCompatActivity() {
         emptyResult.visibility = if (alerts.isEmpty()) View.VISIBLE else View.GONE
         for (alert in alerts.take(10)) {
             val card = LayoutInflater.from(this).inflate(R.layout.item_deal_card, candidateContainer, false)
+            // v1.5 — 찾은 매물이 어느 시·구·동인지 카드 맨 위에 보여 준다
+            val locationView = card.findViewById<TextView>(R.id.cardLocation)
+            val locationText = DealCardTexts.location(alert)
+            locationView.text = locationText
+            locationView.visibility = if (locationText.isBlank()) View.GONE else View.VISIBLE
             card.findViewById<TextView>(R.id.cardAptName).text = alert.aptName
-            card.findViewById<TextView>(R.id.cardBadge).text = alert.badgeText()
-            card.findViewById<TextView>(R.id.cardArea).text = alert.areaLine() + " · " + alert.typeLabel
-            card.findViewById<TextView>(R.id.cardPrice).text = "${alert.priceLabel()} ${WonFormat.format(alert.askingWon)}"
-            card.findViewById<TextView>(R.id.cardCompare).text = alert.comparisonLine()
-            val review = alert.review.ifBlank {
-                if (alert.isDrop) "호가·후기 키가 없어 실거래만으로 판정했습니다 (네이버·카카오 키를 넣으면 후기도 붙습니다)"
-                else "실거주 후기 없음 (네이버·카카오 키를 넣으면 자동 요약)"
-            }
-            card.findViewById<TextView>(R.id.cardReview).text = review
-            val trades = alert.recentTrades.take(3).joinToString(" · ") { "${it.first} ${WonFormat.format(it.second)}" }
-            card.findViewById<TextView>(R.id.cardTrades).text =
-                if (trades.isBlank()) "최근 실거래 없음" else "최근 실거래: $trades"
+            card.findViewById<TextView>(R.id.cardBadge).text = DealCardTexts.badge(alert)
+            card.findViewById<TextView>(R.id.cardArea).text = DealCardTexts.area(alert)
+            card.findViewById<TextView>(R.id.cardPrice).text = DealCardTexts.price(alert)
+            card.findViewById<TextView>(R.id.cardCompare).text = DealCardTexts.compare(alert)
+            card.findViewById<TextView>(R.id.cardReview).text = DealCardTexts.review(alert)
+            card.findViewById<TextView>(R.id.cardTrades).text = DealCardTexts.trades(alert)
             card.findViewById<Button>(R.id.btnNaverLand).setOnClickListener { openUrl(DealLinks.naverLand(alert.aptName)) }
             card.findViewById<Button>(R.id.btnHogangnono).setOnClickListener { openUrl(DealLinks.hogangnono(alert.aptName)) }
             card.findViewById<Button>(R.id.btnBlog).setOnClickListener {

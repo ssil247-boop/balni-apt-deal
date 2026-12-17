@@ -49,11 +49,12 @@ class DealScannerSimulationTest {
         override fun image(query: String): String = "https://img.example/${query.hashCode()}.png"
     }
 
-    private fun record(name: String, area: Double, manWon: Long, date: String): TradeRecord = TradeRecord(
+    private fun record(name: String, area: Double, manWon: Long, date: String, umdNm: String = ""): TradeRecord = TradeRecord(
         aptName = name,
         excluUseAr = area,
         dealAmountWon = manWon * 10_000L,
-        dealDate = LocalDate.parse(date)
+        dealDate = LocalDate.parse(date),
+        umdNm = umdNm
     )
 
     private fun snippet(title: String, desc: String, link: String = "https://blog.naver.com/x/1") =
@@ -116,6 +117,98 @@ class DealScannerSimulationTest {
         assertEquals(860_000_000L, six.alerts.first().baseWon)
         assertEquals(860_000_000L, year.alerts.first().baseWon)
         assertTrue(six.alerts.first().comparisonLine().contains("낮음"))
+    }
+
+    @Test
+    fun `v1_5 찾은 매물마다 시·구·동 위치가 붙는다`() {
+        val trades = FakeTrades(
+            mapOf("28185:202612" to listOf(record("송도더샵", 84.97, 100_000, "2026-12-02", umdNm = "송도동")))
+        )
+        val blogs = FakeBlogs(
+            mapOf(
+                "송도더샵 급매" to listOf(snippet("송도더샵 34평", "34평 9억")),
+                "송도더샵 실거주 후기" to emptyList()
+            )
+        )
+        val alert = DealScanner(trades, blogs, today).scan(listOf(yeonsu), 6, AreaBand.ALL, 5.0).alerts.first()
+        // 거래에는 법정동만 있고 시·구는 조회한 지역에서 붙는다
+        assertEquals("인천 연수구 송도동", alert.location)
+        // 카드 맨 위층과 안경 HUD 에 모두 나온다
+        assertEquals("인천 연수구 송도동", com.balni.aptdeal.shared.ui.DealCardTexts.location(alert))
+        val frame = HudLayoutEngine.build(alert, width = 480, height = 480)
+        assertTrue(frame.lines().any { it == "위치 인천 연수구 송도동" })
+        assertTrue(alert.speakText().contains("인천 연수구 송도동"))
+    }
+
+    @Test
+    fun `v1_5 여러 지역을 함께 스캔하면 매물마다 자기 지역이 붙는다`() {
+        val trades = FakeTrades(
+            mapOf(
+                "28185:202612" to listOf(record("송도더샵", 84.97, 90_000, "2026-12-01", umdNm = "송도동")),
+                "11680:202612" to listOf(record("역삼자이", 84.97, 100_000, "2026-12-02", umdNm = "역삼동")),
+                "41465:202612" to listOf(record("수지래미안", 84.97, 100_000, "2026-12-03", umdNm = "상현동"))
+            )
+        )
+        val blogs = FakeBlogs(
+            mapOf(
+                "송도더샵 급매" to listOf(snippet("송도더샵 34평 급매", "34평 8억 3,000만원")),
+                "역삼자이 급매" to listOf(snippet("역삼자이 34평 급매", "34평 9억")),
+                "수지래미안 급매" to listOf(snippet("수지래미안 34평 급매", "34평 9억"))
+            )
+        )
+        val alerts = DealScanner(trades, blogs, today)
+            .scan(listOf(gangnam, yeonsu, suji), 6, AreaBand.ALL, 5.0).alerts
+        assertEquals(3, alerts.size)
+        assertEquals(
+            mapOf(
+                "송도더샵" to "인천 연수구 송도동",
+                "역삼자이" to "서울 강남구 역삼동",
+                "수지래미안" to "경기 용인시 수지구 상현동"
+            ),
+            alerts.associate { it.aptName to it.location }
+        )
+        // 위치가 서로 섞이지 않는다
+        assertEquals(alerts.size, alerts.map { it.location }.distinct().size)
+    }
+
+    @Test
+    fun `v1_5 직접 비교한 매물에도 위치가 붙고 안경 HUD 에 나온다`() {
+        val trades = FakeTrades(
+            mapOf("11680:202611" to listOf(record("역삼자이", 84.92, 98_000, "2026-11-20", umdNm = "역삼동")))
+        )
+        val result = DealScanner(trades, FakeBlogs(emptyMap()), today).compareManual(
+            regions = listOf(gangnam),
+            periodMonths = 6,
+            complexName = "역삼자이",
+            excluUseAr = 85.0,
+            askingWon = 900_000_000L,
+            thresholdPct = 5.0
+        )
+        val candidate = result.candidate!!
+        assertEquals("서울 강남구 역삼동", candidate.location)
+        val alert = com.balni.aptdeal.shared.protocol.DealAlert.fromCandidate(candidate)
+        assertEquals("서울 강남구 역삼동", alert.location)
+        val line = DealCodec.encodeDeal(alert)
+        assertEquals("서울 강남구 역삼동", DealCodec.decodeDeal(line)!!.location)
+        val frame = HudLayoutEngine.build(DealCodec.decodeDeal(line), width = 480, height = 640)
+        assertTrue(frame.lines().any { it == "위치 서울 강남구 역삼동" })
+    }
+
+    @Test
+    fun `v1_5 법정동이 없는 응답에는 지역만 보여 준다`() {
+        val trades = FakeTrades(
+            mapOf("11680:202612" to listOf(record("역삼자이", 84.97, 100_000, "2026-12-02")))
+        )
+        val blogs = FakeBlogs(
+            mapOf(
+                "역삼자이 급매" to listOf(snippet("역삼자이 34평", "34평 9억")),
+                "역삼자이 실거주 후기" to emptyList()
+            )
+        )
+        val alert = DealScanner(trades, blogs, today).scan(listOf(gangnam), 6, AreaBand.ALL, 5.0).alerts.first()
+        assertEquals("서울 강남구", alert.location)
+        val frame = HudLayoutEngine.build(alert, width = 480, height = 480)
+        assertTrue(frame.lines().any { it == "위치 서울 강남구" })
     }
 
     // ── 2. 지역 선택 ────────────────────────────────────────────────
