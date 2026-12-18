@@ -152,10 +152,10 @@ def switch_row(d, x, y, w, label, on, size=28):
     return y + th
 
 
-def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False, v113=False, v114=False):
-    # v1.14 미리보기는 v1.13 카드 내용을 그대로 쓰고, 아래에 v1.14 안내 카드를 추가한다
-    v113_card = v113 or v114
-    W, H = 1080, 6600
+def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False, v113=False, v114=False, v115=False):
+    # v1.14·v1.15 미리보기는 v1.13 카드 내용을 그대로 쓰고, 아래에 해당 버전 안내 카드를 추가한다
+    v113_card = v113 or v114 or v115
+    W, H = 1080, (8000 if v115 else 6600)
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     f_title = font(SANS, 52)
@@ -461,7 +461,44 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
         iy += 32
     y += ch + 26
 
-    if v114:
+    if v115:
+        # 6-2) v1.15 — 시간 경과 후 꺼짐(비정상종료) 수정: dataSync 6시간 한도 → connectedDevice + WorkManager
+        ch = 1330
+        card(y, ch)
+        cy = y + 30
+        d.text((cx, cy), "v1.15 시간 경과 후 꺼짐(비정상종료) 수정", font=f_card_title, fill=TEXT)
+        cy += 54
+        for line in wrap_draw(
+                d,
+                "「앱실행 시간경과후 꺼져」 — Android 15+ 의 dataSync 포그라운드 서비스는 24시간 중 6시간만 허용됩니다. "
+                "주기 스캔 티커가 하루 종일 dataSync 전경을 붙잡아 한도를 다 쓰면 시스템이 서비스를 강제 종료(크래시)했습니다.",
+                font(SANS, 25), inner_x2 - cx):
+            d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+            cy += 34
+        cy += 16
+        rows = (
+            ("안경 연결 타입", "connectedDevice — 블루투스 SPP 연결은 시간 제한 없음 (dataSync 6시간 한도와 분리)", "수정"),
+            ("dataSync 잔여 점유", "실제 스캔·업데이트 중에만 잠깐 — 매물 찾기 대기 중에는 포그라운드를 잡지 않음", "수정"),
+            ("onTimeout 안전 정리", "Android 15+ 6시간 한도 도달 시 크래시 없이 stopForeground·stopSelf + 다음 스캔 재예약", "추가"),
+            ("주기 스캔 WorkManager", "하루·일주일 간격 스캔을 WorkManager 예약 체인으로 — 프로세스가 죽어도 유지", "변경"),
+            ("포그라운드 시작 방어", "ForegroundServiceStartNotAllowedException·SecurityException 등에도 안전 종료 · START_NOT_STICKY", "추가"),
+            ("BLUETOOTH_CONNECT", "권한 있을 때만 connectedDevice 타입 + ServiceCompat.startForeground, 없으면 안내", "검증"),
+            ("크래시 기록", "예상치 못한 예외 요약을 Prefs 에 저장 — 다음 실행 때 원인 요약을 보여 줌", "추가"),
+        )
+        for title, why, verdict in rows:
+            rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+            color = STOP if verdict == "제외" else PRIMARY
+            d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT)
+            tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+            rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                    fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+            d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+            for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+                d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+                break
+            cy += 124
+        y += ch + 26
+    elif v114:
         # 6-2) v1.14 — 시장 동향·6억대 가격대 필터 차단
         ch = 1330
         card(y, ch)
@@ -751,5 +788,6 @@ if __name__ == "__main__":
     print(build_phone_preview(version="1.12", version_code=13, out_name="preview_phone_v1_12.png", v112=True))
     print(build_phone_preview(version="1.13", version_code=14, out_name="preview_phone_v1_13.png", v113=True))
     print(build_phone_preview(version="1.14", version_code=15, out_name="preview_phone_v1_14.png", v114=True))
+    print(build_phone_preview(version="1.15", version_code=16, out_name="preview_phone_v1_15.png", v115=True))
     print(build_manual_dialog_preview())
     print(build_glasses_preview())

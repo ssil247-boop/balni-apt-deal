@@ -221,6 +221,57 @@ class Prefs(context: Context) {
         get() = sp.getLong(KEY_UPDATE_CHECKED_AT, 0L)
         set(value) = sp.edit().putLong(KEY_UPDATE_CHECKED_AT, value).apply()
 
+    // ── v1.15: 주기 스캔 지속 상태 · 진단 ──────────────────────────
+
+    /**
+     * v1.15 — 「매물 찾기」가 켜져 있는가.
+     *
+     * 주기 스캔을 WorkManager 가 맡으면서 서비스가 항상 살아 있지 않게 되어,
+     * 프로세스가 죽거나 재부팅해도 이 값으로 켜짐 상태를 기억한다.
+     */
+    var scanActive: Boolean
+        get() = sp.getBoolean(KEY_SCAN_ACTIVE, false)
+        set(value) = sp.edit().putBoolean(KEY_SCAN_ACTIVE, value).apply()
+
+    /** v1.15 — 마지막 치명 예외 요약 (진단용). 다음 실행 때 화면에 보여 준다 */
+    var lastCrashSummary: String
+        get() = sp.getString(KEY_LAST_CRASH_SUMMARY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_LAST_CRASH_SUMMARY, value).apply()
+
+    var lastCrashAt: Long
+        get() = sp.getLong(KEY_LAST_CRASH_AT, 0L)
+        set(value) = sp.edit().putLong(KEY_LAST_CRASH_AT, value).apply()
+
+    /** 이미 사용자에게 보여 준 예외인가 */
+    var lastCrashNotified: Boolean
+        get() = sp.getBoolean(KEY_LAST_CRASH_NOTIFIED, false)
+        set(value) = sp.edit().putBoolean(KEY_LAST_CRASH_NOTIFIED, value).apply()
+
+    /** v1.15 — 포그라운드 시작 실패·타임아웃 같은 서비스 진단 기록 (마지막 한 줄) */
+    var lastServiceNote: String
+        get() = sp.getString(KEY_LAST_SERVICE_NOTE, "") ?: ""
+        set(value) = sp.edit().putString(KEY_LAST_SERVICE_NOTE, value).apply()
+
+    /**
+     * v1.15 — 크래시 직전에 부르므로 apply 가 아니라 **commit** 으로 바로 기록한다.
+     * 프로세스가 곧 죽어도 SharedPreferences 파일에 남게 하려는 것.
+     */
+    fun recordCrash(summary: String, atMs: Long) {
+        sp.edit()
+            .putString(KEY_LAST_CRASH_SUMMARY, summary.take(800))
+            .putLong(KEY_LAST_CRASH_AT, atMs)
+            .putBoolean(KEY_LAST_CRASH_NOTIFIED, false)
+            .commit()
+    }
+
+    /** 아직 보여 주지 않은 크래시 요약을 꺼내 간다 — 없으면 null */
+    fun takeCrashNotice(): String? {
+        val summary = lastCrashSummary
+        if (summary.isBlank() || lastCrashNotified) return null
+        lastCrashNotified = true
+        return summary
+    }
+
     companion object {
         private const val NAME = "balni_apt_deal_prefs"
         private const val KEY_PERIOD = "period_months"
@@ -247,6 +298,11 @@ class Prefs(context: Context) {
         private const val KEY_GLASSES_VER = "glasses_version_code"
         private const val KEY_GLASSES_VER_NAME = "glasses_version_name"
         private const val KEY_UPDATE_CHECKED_AT = "update_checked_at"
+        private const val KEY_SCAN_ACTIVE = "scan_active"                    // v1.15
+        private const val KEY_LAST_CRASH_SUMMARY = "last_crash_summary"      // v1.15
+        private const val KEY_LAST_CRASH_AT = "last_crash_at"                // v1.15
+        private const val KEY_LAST_CRASH_NOTIFIED = "last_crash_notified"    // v1.15
+        private const val KEY_LAST_SERVICE_NOTE = "last_service_note"        // v1.15
 
         /** Balni 내비와 같은 카카오페이 송금 QR */
         const val SUPPORT_URL = "https://qr.kakaopay.com/281006011000037244641399"

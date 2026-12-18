@@ -13,13 +13,14 @@
 로키드 AI 글래스 HUD 로 알려 주는 두 APK(폰 + 안경) 앱입니다.
 
 - 저장소: <https://github.com/ssil247-boop/balni-apt-deal>
-- 최신 테스트 빌드: v1.14 (`versionCode 15`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+- 최신 테스트 빌드: v1.15 (`versionCode 16`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 - **이 저장소와 APK 는 개인 개발·테스트용이며 일반 사용자는 다운로드·설치하지 마세요.**
 
 ## 버전 요약
 
 | 버전 | versionCode | 날짜 | 핵심 변경 | 오류·수정 |
 | --- | --- | --- | --- | --- |
+| v1.15 | 16 | 2026-12-19 | **시간 경과 후 비정상종료 수정** — 안경 연결(블루투스 SPP)은 시간 제한 없는 `connectedDevice` 타입, 주기 스캔은 WorkManager 예약(스캔 중에만 잠깐 `dataSync`), `Service.onTimeout(startId, fgsType)` 오버라이드로 크래시 없이 정리+다음 스캔 재예약, `ForegroundServiceStartNotAllowedException`·`SecurityException` 방어, `START_NOT_STICKY`, 크래시 요약 저장 | 테스트 15개 추가(410개) + 7일 시뮬레이션 |
 | v1.14 | 15 | 2026-12-18 | **시장 동향·6억대 가격대 글 차단** — 공인중개사가 쓴 글이어도 `시장 동향`·`부동산 동향`·`거래 동향`·`매매 동향`·`전월세 시장`·`시장 흐름`·`월간/주간 동향`·`최근 실거래 자료`·`시황`·`동향` 표현이 있으면 즉시 제외(실제 제보: 이지영공인중개사사무소 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」), `6억대`·`6억원대`·`6억 5천대`·`6억 초반/중반/후반/초중반`·`6억대 초반`·`6억~7억`·`6~7억` 같은 가격대·범위 표현은 호가로 파싱·채택하지 않음(`Reason.VAGUE_PRICE`), `6억 5,000만원`·`7.2억` 확정 호가는 통과, `AlertCachePolicy` 형식 7→8 | 테스트 13개 추가(391개) + 60회 스트레스 |
 | v1.13 | 14 | 2026-12-18 | **블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색** — 네이버 블로그 전용 제한 없음(티스토리·카카오 카페·중개소 홈페이지·당근부동산·블로그스팟 등), `단지명 급매 부동산` 검색어 + 카카오 웹 문서 검색(`BlogSource.web`) 보조, `당근부동산(daangn.com)`·개인 직거래 단일 매매글 허용(단지명+평형/층/동+호가 1건, 경매·뉴스·재테크·시세·모음 글 차단), `34A`/`34B`/`84A`/`110A/84㎡` 타입 표기와 `7.2억` 소수점 억 파싱, 스캔 시 입력칸 API 키 자동 저장, 급락 카드 문구(키 있음/없음) 구분, 카드 출처줄 `직거래`·`당근부동산` 표기 | 테스트 21개 추가(378개) + 60회 스트레스 |
 | v1.12 | 13 | 2026-12-18 | **공인중개사가 쓴 단일 아파트 매매 글만 급매로** — 작성자 중개소 판별(`ㅇㅇ부동산`·`공인중개사사무소`·`중개법인`), 과거 실거래가·시세표·총정리·모음·TOP 글 차단, 다른 단지·매매가 2건 이상 나열 차단, 10% 이상·`급매`/`급급매` 키워드는 2차 정밀 검증(단지명+평형/층/동+매매 호가 1건), 카드에 작성 중개소명, `AlertCachePolicy` 형식 7 | 테스트 30개 추가(357개) + 60회 스트레스 |
@@ -35,6 +36,53 @@
 | v1.2 | 3 | 2026-12-17 | **자동 업데이트 · 안경 자동 펌업(APK 블루투스 전송 + SHA-256 검증) · 안경 음성 제어/폰 음성 명령** — GitHub Release `apk-latest` 확인, `업데이트 확인 · 자동 펌업`/`안경 자동 펌업`, `안경 음성 제어` 스위치와 `🎤 음성 명령`, 새버전 배너 | 개발 중 발견·수정 2건 + 시뮬레이션 테스트 15개 추가 |
 | v1.1 | 2 | 2026-12-17 | **`안경 연결 / 연결 중지` 버튼을 `매물 찾기 시작 / 종료` 와 분리** — 안경 연결(SPP 서버)과 주기 스캔을 독립 상태(`MonitorState`)로 관리, 연결 중지 시 안경 `clear`(TTS/오디오 중지) 전송, 폰 미리보기 갱신 | 개발 중 발견·수정 2건(아래) |
 | v1.0 | 1 | 2026-12-17 | 첫 배포. 폰↔안경 두 APK, 실거래가 6/9/12개월 비교, 서울·인천·경기 법정동코드 선택, 평형/타입 필터, 급매 기준 3·5·7·10%, 블루투스 SPP JSON 알림, 안경 초록 단색 HUD(상태줄 y=60), `매물 찾기 시작/종료` 토글, 테스트 가상 알림, 카카오페이 후원 | 개발 중 발견·수정 6건(아래) |
+
+## v1.15 (versionCode 16, 2026-12-19)
+
+### 왜 고쳤나
+성실님 제보 — 「앱실행 시간경과후 꺼져」.
+
+원인은 Android 15(API 35)+ 의 `dataSync` 포그라운드 서비스 시간 제한이었습니다.
+- 폰 앱은 `targetSdk 36`, `DealMonitorService` 는 `android:foregroundServiceType="dataSync"` 전경 서비스.
+- Android 15+ 에서 `dataSync` 전경 서비스는 24시간 동안 최대 **6시간**만 허용됩니다. 한도를 넘기면 시스템이 `Service.onTimeout(startId, fgsType)` 을 부르고, 곧바로 멈추지 않으면 `RemoteServiceException: Foreground service of type dataSync timed out` 으로 앱이 강제 종료됩니다.
+- 그런데 v1.14 까지 `DealMonitorService` 는 「매물 찾기」가 켜져 있으면 `START_STICKY` + 15초 티커(`Handler.postDelayed`)로 **하루 종일** `dataSync` 전경을 붙잡고 있었고, `onTimeout` 오버라이드가 없어 6시간이 지나면 크래시했습니다.
+
+### 바뀐 것
+1. **`Service.onTimeout` 오버라이드 — 크래시 대신 안전 종료 (`DealMonitorService.kt` · `ForegroundPolicy.kt`)**
+   - `onTimeout(startId: Int, fgsType: Int)`(API 35+) 와 `onTimeout(startId: Int)`(API 34) 를 오버라이드했습니다.
+   - 타임아웃이 오면 진행 중인 스캔·펌업·음성·SPP 연결을 정리하고, `stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()` 로 즉시 내려갑니다.
+   - 주기 스캔(`scanActive`)이 켜져 있었다면 다음 스캔을 **WorkManager** 로 다시 예약합니다 (`ForegroundPolicy.onSystemTimeout` · `ScanSchedule.nextScanDelayMs`: 마지막 스캔 + 간격 − 지금, 이미 지났으면 10초 뒤).
+2. **`dataSync` 상시 점유 해소 — 주기 스캔을 WorkManager 로 이관 (`ScanScheduler.kt` · `DealScanWorker.kt` · `ScanRunner.kt` · `ScanNotifications.kt`)**
+   - `androidx.work:work-runtime-ktx:2.10.5` 추가. 「매물 찾기 시작」은 서비스를 깨우지 않고 **3초 뒤 첫 스캔 OneTimeWorkRequest** 만 예약합니다. 스캔이 끝나면 다음 간격(하루·N일) 뒤의 작업을 다시 예약합니다(체인).
+   - 스캔 작업(`DealScanWorker`)은 스캔하는 동안에만 잠깐 `dataSync` 포그라운드로 승격하고(알림 4102), 끝나면 WorkManager 가 알림을 내립니다. **대기 중에는 포그라운드를 전혀 잡지 않습니다.**
+   - 「매물 찾기」 켜짐 상태는 `Prefs.scanActive` 에 저장 — 프로세스가 죽거나 재부팅해도 WorkManager 예약과 함께 유지됩니다.
+   - 스캔 실행·결과 저장은 `ScanRunner` 로 뺐습니다 — 「지금 한 번 스캔」·음성 명령(서비스)과 예약 스캔(WorkManager)이 같은 검증·저장·중복 알림 방지 규칙을 씁니다.
+   - 안경 연결 서비스가 살아 있고 안경이 붙어 있으면 예약 스캔 결과를 그 서비스의 SPP 로 보냅니다 (`DealMonitorService.deliverAlertsFromWorker`).
+3. **포그라운드 타입 분리 — 안경 연결은 `connectedDevice` (`AndroidManifest.xml` · `DealMonitorService.ensureForeground`)**
+   - `FOREGROUND_SERVICE_CONNECTED_DEVICE` 권한 추가, 서비스 선언을 `android:foregroundServiceType="connectedDevice|dataSync"` 로.
+   - 안경 연결(블루투스 SPP 서버)은 시간 제한이 없는 **connectedDevice** 타입으로 유지하고, `BLUETOOTH_CONNECT` 권한이 있을 때만 시작합니다(없으면 안내 후 시작하지 않음).
+   - `ServiceCompat.startForeground(service, id, notification, type)` 로 타입을 지정하고, 실제 스캔·업데이트·음성·테스트 알림 같은 작업 중에만 `dataSync` 를 잠깐 얹었다가 끝나면 내립니다(`ForegroundPolicy.decide`).
+   - WorkManager 의 `SystemForegroundService` 에도 `foregroundServiceType="dataSync"` 를 병합해 Android 14+ 에서 승격이 되게 했습니다.
+4. **FGS 시작 예외 방어 (`DealMonitorService.kt`)**
+   - `ensureForeground()` 가 `ForegroundServiceStartNotAllowedException`(API 31+) · `SecurityException` · `IllegalStateException` 을 잡아 앱이 죽지 않게 했습니다. connectedDevice 권한 문제(SecurityException)면 `dataSync` 만 남겨 한 번 다시 시도하고, 그래도 안 되면 `stopUnstartable()` 로 서비스를 안전하게 정리합니다.
+   - 서비스 반환값을 `START_STICKY` → **`START_NOT_STICKY`** 로 바꾸고, 빈 인텐트(`intent == null`) 재시작이 와도 백그라운드에서 `startForeground` 를 시도하지 않고 정리만 합니다.
+   - `scanNow` · `sendTestAlert` · `pushAlert` · `checkUpdate` · `updateGlasses` · `startVoice` · `connectGlasses` 는 `startForegroundish`(try/catch), `stopGlasses` · `stopScan` · `cancelVoice` · `syncSettings` 는 `startServiceSafely`(try/catch) 로 시작합니다. 실패하면 `Prefs.lastServiceNote` 에 기록합니다.
+5. **예상치 못한 크래시 기록 (`AptDealApp.kt` · `CrashRecorder.kt` · `Prefs.kt`)**
+   - `Application` 클래스(`AptDealApp`)의 기본 예외 처리기가 마지막 예외를 한 줄 요약(`MM-dd HH:mm · 스레드 · 예외클래스: 메시지` + 상위 6프레임 + 원인)으로 만들어 `Prefs.recordCrash` 로 **commit** 저장하고, 원래 처리기로 다시 넘깁니다.
+   - 다음 `MainActivity` 실행 때 「지난 실행에서 앱이 비정상 종료되었습니다」 다이얼로그로 원인 요약을 한 번 보여 줍니다.
+6. **버전**
+   - 폰·안경 앱 둘 다 `versionCode 16 / versionName 1.15`.
+
+### 검증
+- 전체 테스트 **410개** 통과 (shared 261 · phone 130 · glasses 19), 실패 0 — 신규 19개
+  - `V115ForegroundTimeoutTest` 19: connectedDevice/dataSync 타입 정책, BLUETOOTH_CONNECT 없음, SecurityException 폴백, ForegroundServiceStartNotAllowedException·IllegalStateException 시 재시도 없이 안전 종료, `foregroundNeeded`(스캔 대기 중 포그라운드 없음), `onTimeout` 정리·재예약 지연(19시간·10초), 수동/꺼짐, `nextScanDelayMs`, WorkManager 스캔 체인 7일 시뮬레이션(8회), 6시간 타임아웃 중간 발생 시 일정 유지, 7일간 dataSync 점유 2분/일(<6시간), 크래시 요약, `mergeAlerts`, 실패 시 재시도 루프 방지(`delayAfterRun`)
+  - `V114ReleaseLiveTest` → `V115ReleaseLiveTest`(versionCode 16 · 1.15)
+- 폰·안경 APK `aapt2 dump badging` → 둘 다 `versionCode='16' versionName='1.15'`, 같은 debug 인증서
+- 폰 APK 매니페스트: `DealMonitorService foregroundServiceType=0x11`(connectedDevice|dataSync), `SystemForegroundService=0x1`(dataSync), `FOREGROUND_SERVICE_CONNECTED_DEVICE` 권한 포함, dex 에 `ForegroundPolicy`·`DealScanWorker`·`ScanScheduler`·`AptDealApp` 포함
+- 원격 재다운로드 `sha256sum -c sha256.txt` → 두 APK 모두 OK
+
+### 미리보기
+- `screenshots/preview_phone_v1_15.png` — v1.14 카드 내용 + `v1.15 시간 경과 후 꺼짐(비정상종료) 수정` 안내 카드(안경 연결 타입 connectedDevice · dataSync 잔여 점유 · onTimeout 안전 정리 · 주기 스캔 WorkManager · 포그라운드 시작 방어 · BLUETOOTH_CONNECT · 크래시 기록)
 
 ## v1.14 (versionCode 15, 2026-12-18)
 

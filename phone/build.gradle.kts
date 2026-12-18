@@ -11,8 +11,8 @@ android {
         applicationId = "com.balni.aptdeal.phone"
         minSdk = 28
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.14"
+        versionCode = 16
+        versionName = "1.15"
     }
 
     buildFeatures {
@@ -48,6 +48,8 @@ dependencies {
     implementation(project(":shared"))
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
+    // v1.15 — 주기 스캔을 WorkManager 로 옮겨 dataSync 포그라운드 6시간 한도 소진을 없앤다
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
 
     testImplementation("junit:junit:4.13.2")
 }

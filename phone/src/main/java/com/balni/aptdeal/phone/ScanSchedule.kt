@@ -16,6 +16,9 @@ object ScanSchedule {
     /** 「매물 찾기 시작」 직후 한 번 스캔하기까지의 지연 (3초) */
     const val FIRST_SCAN_DELAY_MS = 3_000L
 
+    /** v1.15 — 예정 시각이 이미 지났을 때 WorkManager 로 다시 잡는 지연 (10초) */
+    const val RETRY_DELAY_MS = 10_000L
+
     /** 자동 스캔이 켜져 있는가 (0일 = 끄기) */
     fun enabled(days: Int): Boolean = ScanInterval.isEnabled(days)
 
@@ -45,4 +48,32 @@ object ScanSchedule {
         ScanInterval.coerce(days) == 1 -> "24시간마다"
         else -> "${ScanInterval.hoursOf(days)}시간마다"
     }
+
+    // ── v1.15: WorkManager 예약 지연 ─────────────────────────────────
+
+    /**
+     * WorkManager 에 「다음 스캔」을 넣을 때의 지연(ms).
+     *  · 자동 스캔이 꺼졌으면 -1 (예약하지 않는다)
+     *  · 마지막 스캔이 없으면 곧바로 재시도 ([RETRY_DELAY_MS])
+     *  · 마지막 스캔 + 간격이 이미 지났으면 [RETRY_DELAY_MS], 아니면 남은 시간
+     *
+     * v1.15 부터 서비스 티커(15초) 대신 이 값을 지연으로 한 OneTimeWorkRequest 를 넣는다.
+     * (같은 규칙을 스케줄 시뮬레이션 테스트에서 그대로 검증한다)
+     */
+    fun nextScanDelayMs(nowMs: Long, lastScanAtMs: Long, days: Int): Long {
+        if (!enabled(days)) return -1L
+        if (lastScanAtMs <= 0L) return RETRY_DELAY_MS
+        val due = lastScanAtMs + intervalMillis(days)
+        return if (due <= nowMs) RETRY_DELAY_MS else due - nowMs
+    }
+
+    /** 「매물 찾기 시작」 직후 첫 스캔 예약 지연 (3초) */
+    fun firstScanDelayMs(): Long = FIRST_SCAN_DELAY_MS
+
+    /**
+     * v1.15 — 스캔 작업이 한 번 끝난 뒤 다음 스캔까지의 지연.
+     * 결과(성공·실패·설정 미비)와 무관하게 **간격 그대로**다 — 마지막 스캔 시각으로 계산하면
+     * 실패가 이어질 때 [RETRY_DELAY_MS] 짜리 재시도 루프가 되기 때문. 꺼짐이면 -1.
+     */
+    fun delayAfterRun(days: Int): Long = if (enabled(days)) intervalMillis(days) else -1L
 }

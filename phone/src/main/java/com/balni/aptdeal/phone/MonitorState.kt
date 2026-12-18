@@ -21,6 +21,15 @@ data class MonitorState(
     /** 전경 서비스가 필요한가 — 안경 연결·매물 찾기·임시 스캔 중 하나라도 있으면 true */
     val serviceNeeded: Boolean get() = glassesLinkOn || scanActive || oneShotPending > 0
 
+    /**
+     * v1.15 — 실제로 **포그라운드 서비스**를 잡아야 하는가.
+     *
+     * 주기 스캔(scanActive)만 켜져 있고 지금 스캔 중이 아니면 포그라운드를 잡지 않는다 —
+     * 다음 스캔은 WorkManager 가 예약하고, 스캔할 때만 잠깐 포그라운드를 쓴다.
+     * 안경 연결(connectedDevice)이나 진행 중인 스캔·임시 작업이 있을 때만 유지한다.
+     */
+    val foregroundNeeded: Boolean get() = glassesLinkOn || scanning || oneShotPending > 0
+
     /** 안경 연결 상태 문구 — 안경 미연결 / 안경 연결 대기 중 / 안경 연결됨 (1대) */
     val glassesLabel: String
         get() = when {

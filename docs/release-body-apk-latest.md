@@ -7,49 +7,52 @@
 
 ---
 
-# Balni 부동산 급매 v1.14 (versionCode 15)
+# Balni 부동산 급매 v1.15 (versionCode 16)
 
 국토교통부 실거래가 Open API 와 네이버·카카오 **공식 검색 API**(블로그 + 카카오 웹 문서)로 아파트 급매를 찾아 **로키드 AI 글래스 HUD**로 알려 주는 폰·안경 두 APK 앱입니다. 비공식 크롤링·스크래핑은 하지 않습니다.
 
 이 릴리스는 앱이 직접 읽는 표식을 포함합니다 (아래 두 줄, 앱이 versionCode 로 버전을 비교).
 
-VERSION_CODE=15
-VERSION_NAME=1.14
+VERSION_CODE=16
+VERSION_NAME=1.15
 
 ## 내려받기
 | 파일 | 설명 |
 | --- | --- |
-| `balni-apt-deal-phone-debug.apk` | 폰 앱 — **시장 동향·6억대 가격대 글 차단** · 공인중개사가 쓴 시장 동향·시황 브리핑 글 제외 · `6억대`/`6억원대`/`6억 5천대`/`6억 초반·중반·후반·초중반`/`6억~7억`/`6~7억` 호가 차단 · `6억 5,000만원`·`7.2억` 확정 호가 유지 · 캐시 형식 8 · 시·구·동 표시 · 출처 글 링크 · 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색 · 자동 스캔 간격 일 단위 · 업데이트/자동 펌업 · 음성 제어 (v1.14, versionCode 15) |
-| `balni-apt-deal-glasses-debug.apk` | 로키드 안경 앱 — 초록 단색 HUD · `위치 시·구·동` 줄 · TTS 위치 안내 · 음성 명령 · 무선 펌업 수신 (v1.14, versionCode 15) |
+| `balni-apt-deal-phone-debug.apk` | 폰 앱 — **시간 경과 후 꺼짐(비정상종료) 수정** · 안경 연결(블루투스 SPP)은 시간 제한 없는 `connectedDevice` 타입 · 주기 스캔은 WorkManager 예약(스캔 중에만 잠깐 `dataSync`) · `Service.onTimeout` 안전 정리 + 다음 스캔 재예약 · `ForegroundServiceStartNotAllowedException`·`SecurityException` 방어 · `START_NOT_STICKY` · 크래시 요약 저장 · 시장 동향·6억대 가격대 글 차단 · 공인중개사·직거래 단일 매물 검색 · 자동 스캔 간격 일 단위 · 업데이트/자동 펌업 · 음성 제어 (v1.15, versionCode 16) |
+| `balni-apt-deal-glasses-debug.apk` | 로키드 안경 앱 — 초록 단색 HUD · `위치 시·구·동` 줄 · TTS 위치 안내 · 음성 명령 · 무선 펌업 수신 (v1.15, versionCode 16) |
 | `sha256.txt` | 두 APK 의 SHA-256 (앱이 내려받은 APK 를 이 값과 대조한 뒤에만 설치합니다) |
 
-## v1.14 변경점 — 시장 동향·6억대 가격대 글 차단
+## v1.15 변경점 — 시간 경과 후 비정상종료 수정
 
 ### 왜 고쳤나
-> "부동산앱 매물검색시 블로그 등 부동산 동향으로 두리뭉실 6억대 이런글은 제외해"
+> "앱실행 시간경과후 꺼져"
 
-실제 오탐 스크린샷은 `이지영공인중개사사무소`의 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」(2026.12.03)이었습니다. 제목에 `매매·전월세 시장 동향`, 본문에 `6억대`·`6억원대`·`6억 초중반`·`6억 5천대`·`6~7억`·`최근 실거래 자료`가 있었는데, 공인중개사 상호만 확인되면 동향 글이 통과했고, `priceSpans`가 `6억대`·`6억원대`·`6억 초중반`·`6~7억`에서도 `6억` 또는 `7억`만 떼어내 단일 호가로 읽었습니다.
+원인은 Android 15(API 35)+ 의 `dataSync` 포그라운드 서비스 시간 제한이었습니다. `targetSdk 36` 인데 `DealMonitorService` 가 `android:foregroundServiceType="dataSync"` 전경 서비스로, 「매물 찾기」가 켜져 있으면 15초 티커와 함께 하루 종일 `dataSync` 전경을 붙잡고 있었습니다. Android 15+ 는 `dataSync` 전경 서비스를 24시간 중 최대 **6시간**만 허용하고, 한도를 넘기면 `Service.onTimeout(startId, fgsType)` 을 부른 뒤 멈추지 않으면 `RemoteServiceException: Foreground service of type dataSync timed out` 으로 앱을 강제 종료합니다. v1.14 까지는 `onTimeout` 오버라이드가 없었습니다.
 
-### 1. 시장 동향·시황 브리핑 글 제외 (`AgencyListingFilter.kt`)
-- `HISTORY_WORDS`·`STRICT_WORDS`에 `시장 동향`·`시장동향`·`부동산 동향`·`부동산동향`·`거래 동향`·`거래동향`·`매매 동향`·`전월세 동향`·`전월세 시장`·`전월세시장`·`아파트 동향`·`시장 흐름`·`시장흐름`·`월간 동향`·`월간동향`·`주간 동향`·`주간동향`·`최근 실거래 자료`·`최근실거래자료`·`시장 브리핑`·`부동산 브리핑`·`시황`·`동향`·`브리핑`을 추가했습니다.
-- **공인중개사가 쓴 글이라도** 동향 표현이 하나라도 있으면 `Reason.HISTORY`로 즉시 제외합니다.
+### 1. `onTimeout` 안전 정리 + 다음 스캔 재예약
+- `DealMonitorService.onTimeout(startId, fgsType)`(API 35+) · `onTimeout(startId)`(API 34) 오버라이드: 진행 중인 스캔·펌업·음성·SPP 연결을 정리하고 `stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()` 로 즉시 내려갑니다.
+- 주기 스캔(`scanActive`)이 켜져 있었다면 `ForegroundPolicy.onSystemTimeout` 이 다음 스캔을 **WorkManager** 로 다시 예약합니다(마지막 스캔 + 간격 − 지금, 이미 지났으면 10초 뒤).
 
-### 2. 두리뭉실한 가격대·범위 표현 차단 (`NaverBlogParser.kt` · `AgencyListingFilter.kt`)
-- `6억대`, `6억원대`, `6억 5천대`, `6억 초반`, `6억 중반`, `6억 후반`, `6억 초중반`, `6억대 초반`, `6,000만원대`, `6천만원대` 처럼 숫자/단위 뒤에 `대`·`원대`·`초반/중반/후반/초중반`이 붙은 가격대 표현은 **호가로 파싱하지 않습니다**.
-- `6억~7억`, `6~7억`, `6억-7억` 처럼 `~`·`-` 로 두 금액을 이은 범위 표현도 **호가로 파싱하지 않습니다**.
-- 가격대·범위 표현만 있고 확정 호가가 없는 글은 단일 매물 글에서 탈락하고(`Reason.VAGUE_PRICE`), 그 금액을 호가로 넣어도 `verifyPrice`가 거부합니다.
-- 반면 실제 단일 매물의 확정 호가 `6억 5,000만원`, `6억 5천만원`, `7.2억`, `8억 5,000만원`은 그대로 통과합니다. `6억 대비`·`6억 대출` 같은 다른 낱말은 오차단하지 않습니다.
+### 2. `dataSync` 상시 점유 해소 — 주기 스캔 WorkManager 이관
+- `androidx.work:work-runtime-ktx:2.10.5`. 「매물 찾기 시작」은 서비스를 깨우지 않고 3초 뒤 첫 스캔 OneTimeWorkRequest 만 예약하고, 스캔이 끝나면 다음 간격 뒤를 다시 예약합니다(`ScanScheduler` · `DealScanWorker` · `ScanRunner` · `ScanNotifications`).
+- 스캔 작업은 스캔 중에만 잠깐 `dataSync` 포그라운드(알림 4102)로 승격하고, 대기 중에는 포그라운드를 잡지 않습니다. 켜짐 상태는 `Prefs.scanActive` 에 저장되어 프로세스가 죽어도 유지됩니다.
+- 안경 연결 서비스가 살아 있고 안경이 붙어 있으면 예약 스캔 결과를 그 서비스의 SPP 로 보냅니다.
 
-### 3. 캐시 형식 7 → 8 (`AlertCachePolicy.kt`)
-- `FORMAT_TREND_AND_PRICE_BAND = 8`, `FORMAT_CURRENT = 8`. 업데이트 후 첫 실행 때 v1.13 이하 캐시에 남은 시장 동향·가격대 오탐 카드를 자동으로 정리합니다.
+### 3. 포그라운드 타입 분리 — 안경 연결은 `connectedDevice`
+- `FOREGROUND_SERVICE_CONNECTED_DEVICE` 권한 + `android:foregroundServiceType="connectedDevice|dataSync"`. 안경 연결(블루투스 SPP 서버)은 시간 제한 없는 `connectedDevice` 타입(권한 `BLUETOOTH_CONNECT` 있을 때만 시작), 실제 스캔·업데이트·음성 중에만 잠깐 `dataSync` 를 얹었다가 내립니다.
+- `ServiceCompat.startForeground(service, id, notification, type)` 로 타입 지정, WorkManager `SystemForegroundService` 에도 `dataSync` 타입 병합.
+
+### 4. FGS 시작 예외 방어
+- `ensureForeground()` 가 `ForegroundServiceStartNotAllowedException` · `SecurityException` · `IllegalStateException` 을 잡아 안전하게 정리합니다(SecurityException 이면 `dataSync` 로 한 번 재시도). `START_NOT_STICKY` + 빈 인텐트 재시작 가드. `scanNow`·`sendTestAlert`·`pushAlert`·`checkUpdate` 등 시작 헬퍼 모두 try/catch.
+- `AptDealApp` 기본 예외 처리기가 마지막 예외 요약을 `Prefs.recordCrash`(commit) 로 저장, 다음 `MainActivity` 실행 때 다이얼로그로 원인을 한 번 보여 줍니다.
 
 ## 검증
-- 전체 테스트 **391개** 통과 (shared 261 · phone 111 · glasses 19), 실패 0 — 신규 13개
-  - `V114MarketTrendFilterTest` 8 · `V114TrendScanTest` 4 · `V114StressSimulationTest` 1(60회)
-- 스크린샷 실제 사례(`이지영공인중개사사무소` 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」, `6억대`·`6억원대`·`6억 초중반`·`6~7억`)를 단위 테스트·스캔 시나리오·60회 스트레스에 넣어 전수 통과
-- 60회 무작위 스트레스: 기준가 7억 8,000만원에 실제 확정 호가 7.1억~7.4억 + 매 회차 시장 동향 글(확정가처럼 보이는 6억 8,000만원 포함)·가격대 글 1~2건·경매·실거래 정리·여러 단지·급매 리스트·시세 방해 글을 섞어, 후보 호가·출처 링크가 항상 실제 매물 것임을 확인
-- 폰·안경 APK `aapt2 dump badging` → 둘 다 `versionCode='15' versionName='1.14'`, 같은 debug 인증서
+- 전체 테스트 **410개** 통과 (shared 261 · phone 130 · glasses 19), 실패 0 — 신규 19개 (`V115ForegroundTimeoutTest`)
+  - connectedDevice/dataSync 타입 정책, BLUETOOTH_CONNECT 없음, SecurityException 폴백, ForegroundServiceStartNotAllowedException·IllegalStateException 시 재시도 없이 안전 종료, 스캔 대기 중 포그라운드 없음, `onTimeout` 정리·재예약 지연, WorkManager 스캔 체인 7일 시뮬레이션, 6시간 타임아웃 중간 발생 시 일정 유지, 7일간 dataSync 점유 2분/일(<6시간), 크래시 요약, `mergeAlerts`, 실패 시 재시도 루프 방지(`delayAfterRun`)
+- 폰·안경 APK `aapt2 dump badging` → 둘 다 `versionCode='16' versionName='1.15'`, 같은 debug 인증서
+- 폰 APK 매니페스트 `DealMonitorService foregroundServiceType=0x11`(connectedDevice|dataSync) · `SystemForegroundService=0x1`(dataSync)
 - 원격 재다운로드 `sha256sum -c sha256.txt` → 두 APK 모두 OK
 
 ## 미리보기
-- `screenshots/preview_phone_v1_14.png` — `인천 검단구 당하동` `호반써밋1차` `34A` `매물 7억 2,000만원`(16.3% 낮음) 카드 + `v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드
+- `screenshots/preview_phone_v1_15.png` — v1.14 카드 내용 + `v1.15 시간 경과 후 꺼짐(비정상종료) 수정` 안내 카드

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 공식 API(국토교통부·네이버) 호출 + GitHub 릴리스 확인 -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -11,9 +12,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
 
-    <!-- 백그라운드 주기 스캔 -->
+    <!-- 백그라운드 주기 스캔 (v1.15: 예약은 WorkManager, 실제 스캔 중에만 dataSync) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- v1.15: 안경 연결(블루투스 SPP 서버)은 시간 제한 없는 connectedDevice 타입으로 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -25,6 +28,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
+        android:name=".AptDealApp"
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
@@ -42,10 +46,24 @@
             </intent-filter>
         </activity>
 
+        <!--
+            v1.15 — foregroundServiceType:
+              · connectedDevice : 안경 연결(블루투스 SPP 서버). 시간 제한 없음. BLUETOOTH_CONNECT 필요.
+              · dataSync        : 실제 스캔·업데이트 중에만 잠깐 (Android 15+ 24시간 중 6시간 한도)
+        -->
         <service
             android:name=".DealMonitorService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="connectedDevice|dataSync" />
+
+        <!--
+            v1.15 — WorkManager 가 스캔 작업 중 잠깐 포그라운드로 승격할 때 쓰는 서비스.
+            Android 14+ 는 선언된 타입이 있어야 startForeground 가 되므로 dataSync 를 붙여 준다.
+        -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <!-- v1.2: 내려받은 업데이트 APK 를 패키지 설치 화면에 넘긴다 -->
         <provider

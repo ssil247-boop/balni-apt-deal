@@ -101,6 +101,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         bindViews()
+        // v1.15 — WorkManager 예약 기반 「매물 찾기」 켜짐 상태를 프로세스 메모리에 반영
+        DealMonitorService.syncScanState(this)
         // v1.6 → v1.8 — 예전 캐시(위치 없음·직거래 이상치·25~39% 이상치 카드)를 먼저 정리한다
         val purged = prefs.migrateAlertCache()
         loadSettings()
@@ -110,6 +112,14 @@ class MainActivity : AppCompatActivity() {
         renderAlerts(prefs.lastAlerts)
         if (purged) {
             Toast.makeText(this, AlertCachePolicy.PURGE_NOTICE, Toast.LENGTH_LONG).show()
+        }
+        // v1.15 — 지난 실행에서 예상치 못한 크래시가 있었다면 원인 요약을 한 번 보여 준다
+        prefs.takeCrashNotice()?.let { summary ->
+            AlertDialog.Builder(this)
+                .setTitle("지난 실행에서 앱이 비정상 종료되었습니다")
+                .setMessage(summary)
+                .setPositiveButton("확인", null)
+                .show()
         }
         checkForUpdate(showDialog = false)
     }

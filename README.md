@@ -7,7 +7,7 @@
 
 ---
 
-# Balni 부동산 급매 (balni-apt-deal) v1.14
+# Balni 부동산 급매 (balni-apt-deal) v1.15
 
 아파트 **실거래가 대비 급매**를 찾아 **로키드 AI 글래스 HUD**로 알려 주는 안드로이드 앱입니다.
 폰 앱이 국토교통부 실거래가 Open API로 기준가를 만들고, 네이버·카카오 공식 검색 API(블로그 + 카카오 웹 문서)로
@@ -23,10 +23,11 @@
 | --- | --- |
 | ![폰 화면](screenshots/preview_phone_v1.png) | ![안경 HUD](screenshots/preview_glasses_hud_v1.png) |
 
-- 폰: **`안경 연결/연결 중지`** + **`매물 찾기 시작/종료`** 2버튼·**`안경 음성 제어` 스위치·`🎤 음성 명령`**·조건 설정(인천 2026 개편 구 반영, **자동 스캔 간격 `하루·일주일·수동입력·끄기`**)·API 키(**네이버·카카오 선택**)·매물 직접 비교·**급매 후보 카드(맨 위에 시·구·동 위치 배지)**·**키가 없을 때 「카카오 REST API 키(무료)를 입력해 주세요」 안내**·**`실거래 급락도 함께 보기` 고급 옵션(기본 꺼짐)**·**`v1.9 급매물은 게시글 호가로만 · 실거래가 정확도 수정` 안내 카드**·**카드마다 `출처 글 2026.12.10 작성` 줄 + `[출처 글]` 버튼(v1.10)**·**`v1.10 최근 30일 매물 글만 · 출처 글 링크` 안내 카드**·**`v1.12 공인중개사 단일 매매 글만 급매로` 안내 카드**·**`v1.13 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색` 안내 카드**·**`v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드**·**`업데이트 확인 · 자동 펌업` / `안경 자동 펌업`**
+- 폰: **`안경 연결/연결 중지`** + **`매물 찾기 시작/종료`** 2버튼·**`안경 음성 제어` 스위치·`🎤 음성 명령`**·조건 설정(인천 2026 개편 구 반영, **자동 스캔 간격 `하루·일주일·수동입력·끄기`**)·API 키(**네이버·카카오 선택**)·매물 직접 비교·**급매 후보 카드(맨 위에 시·구·동 위치 배지)**·**키가 없을 때 「카카오 REST API 키(무료)를 입력해 주세요」 안내**·**`실거래 급락도 함께 보기` 고급 옵션(기본 꺼짐)**·**`v1.9 급매물은 게시글 호가로만 · 실거래가 정확도 수정` 안내 카드**·**카드마다 `출처 글 2026.12.10 작성` 줄 + `[출처 글]` 버튼(v1.10)**·**`v1.10 최근 30일 매물 글만 · 출처 글 링크` 안내 카드**·**`v1.12 공인중개사 단일 매매 글만 급매로` 안내 카드**·**`v1.13 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색` 안내 카드**·**`v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드**·**`v1.15 시간 경과 후 꺼짐(비정상종료) 수정` 안내 카드**·**`업데이트 확인 · 자동 펌업` / `안경 자동 펌업`**
 - 안경: 왼쪽 = 급매 알림 요약, 가운데 = 길게 눌러 상세(최근 실거래·실거주 후기), 오른쪽 = **급락 카드(고급 옵션을 켰을 때만) 480×640**. 제목 아래 **`위치 인천 연수구 송도동`** 줄(v1.5), 상태줄 y=60, `#00FF66` 단색.
 - 이미지는 앱이 실제로 쓰는 `HudLayoutEngine` 좌표(JSON)로 `tools/render_preview.py` 가 그린 것입니다.
-- v1.14 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_14.png` (저장소에는 `screenshots/preview_phone_v1_14.png` 와 `screenshots/preview_phone_v1.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원`(16.3% 낮음) 카드 + `v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드(시장 동향 글·동향/시황 표현·6억대·6억 초중반·6~7억 제외, 확정 호가 유지, 캐시 형식 8)
+- v1.15 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_15.png` (저장소에는 `screenshots/preview_phone_v1_15.png` 와 `screenshots/preview_phone_v1.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원`(16.3% 낮음) 카드 + `v1.15 시간 경과 후 꺼짐(비정상종료) 수정` 안내 카드(connectedDevice 타입 · dataSync 잔여 점유 · onTimeout 안전 정리 · 주기 스캔 WorkManager · 포그라운드 시작 방어 · BLUETOOTH_CONNECT · 크래시 기록)
+- v1.14 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_14.png` (저장소에는 `screenshots/preview_phone_v1_14.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원`(16.3% 낮음) 카드 + `v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드(시장 동향 글·동향/시황 표현·6억대·6억 초중반·6~7억 제외, 확정 호가 유지, 캐시 형식 8)
 - v1.13 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_13.png` (저장소에는 `screenshots/preview_phone_v1_13.png` 와 `screenshots/preview_phone_v1.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원` 카드 + `당근부동산 · 출처 글 2026.12.16 작성` 출처줄
 - v1.12 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_12.png` (저장소에는 `screenshots/preview_phone_v1_12.png` 로 반영)
 - v1.10 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_10.png` (저장소에는 `screenshots/preview_phone_v1_10.png` 로 반영)
@@ -56,6 +57,8 @@
              `지금 한 번 스캔`·`매물 찾기 시작` 시 입력칸 키 자동 저장, 급락 카드 문구 구분
       → v1.14: **시장 동향·6억대 가격대 글 차단** — 공인중개사가 쓴 시장 동향·시황 브리핑 글 제외,
              `6억대`·`6억원대`·`6억 초중반`·`6~7억` 같은 가격대·범위 표현은 호가로 파싱·채택하지 않음(확정 호가 `6억 5,000만원`·`7.2억`은 통과)
+      → v1.15: **시간 경과 후 비정상종료 수정** — 안경 연결은 connectedDevice(시간 제한 없음), 주기 스캔은 WorkManager 예약 체인
+             (스캔 중에만 잠깐 dataSync), `Service.onTimeout` 안전 정리 + 다음 스캔 재예약, FGS 시작 예외 방어, 크래시 요약 기록
       → 블루투스 SPP(JSON 한 줄) → [안경] 초록 단색 HUD 알림 + TTS
 ```
 
@@ -67,9 +70,9 @@
     - `연결 중지`: 안경에 `clear`(TTS/오디오 중지)를 보낸 뒤 SPP 서버·세션을 정리하고 `안경 미연결` 로 돌립니다.
       매물 찾기도 꺼져 있으면 전경 서비스까지 종료합니다.
   - **`매물 찾기 시작` / `매물 찾기 종료`** — 주기 스캔만 따로 켜고 끕니다.
-    - `매물 찾기 시작`: 전경 서비스 + 주기 스캔(**하루 / 일주일 / 직접 입력한 N일**, v1.4) + 알림. 안경이 연결돼 있으면 새 급매를 안경으로 자동 전송.
-    - `매물 찾기 종료`: 스캔 루프만 멈춥니다. 안경 연결이 켜져 있으면 연결은 그대로 유지됩니다.
-    - 둘 다 꺼지면 스캔 스레드·블루투스 SPP 서버·안경 세션·전경 알림·WakeLock 을 모두 정리하고 서비스가 종료됩니다.
+    - `매물 찾기 시작`: **v1.15 부터 WorkManager 예약으로 주기 스캔**(**하루 / 일주일 / 직접 입력한 N일**, v1.4)이 돕니다 — 첫 스캔은 3초 뒤, 끝나면 다음 간격 뒤를 다시 예약. 대기 중에는 포그라운드를 잡지 않고, 스캔하는 동안에만 잠깐 dataSync 알림이 보입니다. 안경이 연결돼 있으면 새 급매를 안경으로 자동 전송.
+    - `매물 찾기 종료`: 예약된 스캔 작업을 취소합니다. 안경 연결이 켜져 있으면 연결은 그대로 유지됩니다.
+    - 안경 연결(connectedDevice 포그라운드)이나 진행 중인 작업이 없으면 전경 알림을 내리고 서비스가 종료됩니다.
   - 상태줄: `안경 미연결` / `안경 연결 대기 중` / `안경 연결됨 (1대)` + `매물 찾는 중 · 1일 간격`·`매물 찾는 중 · 7일 간격`·`매물 찾는 중 · N일 간격` 또는 `매물 찾기 꺼짐`
 - **조건 설정**
   - 실거래가 비교 기간: **6개월 / 9개월 / 1년** (이번 달 포함, 예: 2026-12 기준 6개월 = 2026.07~2026.12)
@@ -110,6 +113,13 @@
   - **시장 동향·시황 브리핑 글 제외** — 공인중개사(`ㅇㅇ공인중개사사무소`·`ㅇㅇ부동산`)가 쓴 글이어도 `시장 동향`·`시장동향`·`부동산 동향`·`거래 동향`·`매매 동향`·`전월세 시장`·`시장 흐름`·`월간/주간 동향`·`최근 실거래 자료`·`시장 브리핑`·`시황`·`동향` 같은 표현이 있으면 즉시 제외합니다. 실제 제보: 이지영공인중개사사무소 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」.
   - **가격대·범위 표현은 호가로 파싱하지 않음** — `6억대`, `6억원대`, `6억 5천대`, `6억 초반/중반/후반/초중반`, `6억대 초반`, `6억~7억`, `6~7억`, `6억-7억`, `6,000만원대` 는 단일 매물 호가로 파싱·채택하지 않습니다(`NaverBlogParser.vaguePriceSpans` · `Reason.VAGUE_PRICE`). `6억 5,000만원`, `6억 5천만원`, `7.2억`, `8억 5,000만원` 같은 확정 호가는 그대로 통과하고, `6억 대비`·`6억 대출` 같은 다른 낱말은 오차단하지 않습니다.
   - **캐시 형식 7 → 8** — `AlertCachePolicy.FORMAT_TREND_AND_PRICE_BAND = 8`. 첫 실행 때 v1.13 이하 캐시에 남은 시장 동향·가격대 오탐 카드를 자동으로 정리합니다.
+- **시간 경과 후 비정상종료 수정 (v1.15)** — 성실님 제보 「앱실행 시간경과후 꺼져」.
+  - **원인** — Android 15+ 의 `dataSync` 포그라운드 서비스는 24시간 중 6시간만 허용되는데, v1.14 까지는 「매물 찾기」 티커가 하루 종일 `dataSync` 전경을 붙잡아 한도를 소진했고 `Service.onTimeout` 이 없어 시스템이 서비스를 강제 종료(크래시)시켰습니다.
+  - **`onTimeout` 안전 정리** — `DealMonitorService.onTimeout(startId, fgsType)`(API 35+) · `onTimeout(startId)`(API 34) 에서 진행 중인 작업을 정리하고 `stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()`. 주기 스캔이 켜져 있었다면 다음 스캔을 WorkManager 로 다시 예약해 일정이 끊기지 않습니다(`ForegroundPolicy.onSystemTimeout`).
+  - **포그라운드 타입 분리** — 안경 연결(블루투스 SPP 서버)은 시간 제한 없는 `connectedDevice` 타입(`FOREGROUND_SERVICE_CONNECTED_DEVICE`, `BLUETOOTH_CONNECT` 권한 있을 때만), 실제 스캔·업데이트·음성 중에만 잠깐 `dataSync` 를 얹었다가 내립니다. `ServiceCompat.startForeground(service, id, notification, type)` 로 타입을 지정하고, WorkManager `SystemForegroundService` 에도 `dataSync` 타입을 병합했습니다.
+  - **주기 스캔 WorkManager 이관** — `ScanScheduler` · `DealScanWorker` · `ScanRunner` · `ScanNotifications`. 「매물 찾기 시작」은 3초 뒤 첫 스캔을 예약하고, 스캔이 끝나면 다음 간격 뒤를 다시 예약합니다(OneTimeWorkRequest 체인). 대기 중에는 포그라운드·WakeLock·티커가 없습니다. 켜짐 상태는 `Prefs.scanActive` 에 저장되어 프로세스가 죽어도 유지됩니다.
+  - **FGS 시작 예외 방어** — `ensureForeground()` 가 `ForegroundServiceStartNotAllowedException`(API 31+)·`SecurityException`·`IllegalStateException` 을 잡아 안전하게 서비스를 정리(`stopUnstartable`). 서비스는 `START_NOT_STICKY`, 빈 인텐트 재시작 가드. 서비스 시작 헬퍼(`scanNow`·`sendTestAlert`·`pushAlert`·`checkUpdate` 등) 모두 try/catch.
+  - **크래시 기록** — `AptDealApp` 기본 예외 처리기가 마지막 예외 요약을 `Prefs.recordCrash`(commit) 로 저장하고, 다음 `MainActivity` 실행 때 「지난 실행에서 앱이 비정상 종료되었습니다」 다이얼로그로 한 번 보여 줍니다.
 - **매물 직접 비교** — 단지명·전용면적·매물 호가(만원)를 넣으면 그 단지·타입의 기준 실거래가와 비교해 카드로 보여 주고, 안경으로도 보냅니다.
 - **동명이인 단지 분리 (v1.7)** — 묶음 키에 **시·구(`regionName`)·법정동(`umdNm`)·단지명·전용면적**을 모두 넣습니다.
   `인천 미추홀구 주안동 두산`(3억대)과 `인천 서해구 청라동 두산`(10억대)은 다른 단지로 계산되어 기준가·이상치 건수·알림 id 가 섞이지 않습니다.
@@ -227,12 +237,13 @@ glasses/build/outputs/apk/release/glasses-release.apk  → balni-apt-deal-glasse
 ./gradlew :shared:testDebugUnitTest --tests '*PreviewExportTest*'   # HUD 좌표 JSON 내보내기
 python3 tools/render_preview.py                                     # 미리보기 이미지 렌더
 ```
-→ `downloads/balni-apt-deal/preview_phone_v1_14.png`, `downloads/balni-apt-deal/preview_phone_v1_4_manual.png`, `downloads/balni-apt-deal/preview_glasses_hud_v1.png`
-(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_14.png` 의 사본, `screenshots/preview_phone_v1_4_manual.png` 는 다이얼로그 사본)
+→ `downloads/balni-apt-deal/preview_phone_v1_15.png`, `downloads/balni-apt-deal/preview_phone_v1_4_manual.png`, `downloads/balni-apt-deal/preview_glasses_hud_v1.png`
+(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_15.png` 의 사본, `screenshots/preview_phone_v1_4_manual.png` 는 다이얼로그 사본)
 
-## 검증 상태 (v1.14)
+## 검증 상태 (v1.15)
 
-**자동 테스트로 확인한 것 (391개 전부 통과 — shared 261 · phone 111 · glasses 19)**
+**자동 테스트로 확인한 것 (410개 전부 통과 — shared 261 · phone 130 · glasses 19)**
+- **v1.15 포그라운드 타임아웃 수정 (`V115ForegroundTimeoutTest` 19)**: 안경 연결만 켜져 있으면 connectedDevice 타입만(dataSync 없음), 실제 스캔·업데이트 중에만 dataSync 를 잠깐, BLUETOOTH_CONNECT 권한 없으면 connectedDevice 미사용, SecurityException 후 dataSync 폴백, 매물 찾기 대기 중 포그라운드 없음(`foregroundNeeded`), `onTimeout` 후 정리·재예약 지연(19시간·10초), 수동/꺼짐 예약 없음, `ScanSchedule.nextScanDelayMs`, WorkManager 스캔 체인 7일 시뮬레이션(8회), 6시간 타임아웃이 중간에 나도 다음 스캔 일정 유지, 7일간 dataSync 점유 2분/일(<6시간 한도), 크래시 요약 문자열, `mergeAlerts`
 - **v1.14 시장 동향·가격대 필터 (`V114MarketTrendFilterTest` 8)**: 스크린샷 원문 `이지영공인중개사사무소` 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」 → 작성 중개소는 인식되지만 `Reason.HISTORY`로 탈락·호가 파싱 0건, 동향·시황 표현 20종 전부 중개소 급매 글도 탈락, 동향 표현 없는 같은 중개소 단일 매물은 통과, `6억대`·`6억원대`·`6억 5천대`·`6억 초반/중반/후반/초중반`·`6억대 초반`·`6억~7억`·`6~7억`·`6억-7억`·`6,000만원대`·`6천만원대` 파싱 0건, `6억 5,000만원`·`7.2억` 정상 파싱, `대비`·`대출` 오차단 없음, 표현별 `Reason.VAGUE_PRICE` 거부, 캐시 형식 8
 - **v1.14 스캔 시나리오 (`V114TrendScanTest` 4)**: 스크린샷 동향 글 + `6억대`·`6억 5천대`·`6억 초중반`·`6~7억` 글 + 동향+확정가 혼합 글을 섞어도 후보는 실제 단일 매물 `7억 2,000만원`·`다드림부동산`·`2026.12.16`·`인천 검단구 당하동` 1건뿐이고 안경 JSON 왕복 유지, 동향·가격대 글만 있으면 후보 0건 + `공인중개사·직거래 단일 매매 글이 없습니다` 안내, 확정 호가 `6억 5,000만원`은 정상 후보, 스크린샷 원문 호가 파싱 0건
 - **v1.14 스트레스 (`V114StressSimulationTest` 1 = 60회)**: 기준가 7억 8,000만원에 실제 확정 호가 7.1억~7.4억 + 매 회차 시장 동향 글(확정가처럼 보이는 6억 8,000만원 포함)·가격대 글 1~2건·경매·실거래 정리·여러 단지·급매 리스트·시세 방해 글을 섞어, 후보 호가·출처 링크가 항상 실제 매물 것임을 검증
