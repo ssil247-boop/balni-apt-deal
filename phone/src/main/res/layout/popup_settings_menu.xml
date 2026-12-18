@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    v1.16 — 메인 우측 상단 ⚙ 버튼을 누르면 그 아래에 뜨는 둥근 흰색 드롭다운 팝업 메뉴.
-    딱 3줄만 보여 준다: 🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기.
--->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    v1.17 — 메인 우측 상단 ⚙ 버튼을 누르면 그 아래에 뜨는 둥근 흰색 드롭다운 팝업 메뉴.
+    딱 4줄: 🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기.
+--><LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_popup_menu"
     android:orientation="vertical"
     android:paddingTop="6dp"
     android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/menuConditions"
+        style="@style/PopupMenuItem"
+        android:text="@string/menu_conditions" />
 
     <TextView
         android:id="@+id/menuApi"

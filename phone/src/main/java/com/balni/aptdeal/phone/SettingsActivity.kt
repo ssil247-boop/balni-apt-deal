@@ -5,25 +5,39 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.Switch
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.balni.aptdeal.shared.calc.ScanInterval
+import com.balni.aptdeal.shared.calc.TradeWindow
+import com.balni.aptdeal.shared.model.AreaBand
+import com.balni.aptdeal.shared.model.RegionCatalog
+import com.balni.aptdeal.shared.model.Sido
 import com.balni.aptdeal.shared.update.ReleaseInfo
 import com.balni.aptdeal.shared.update.UpdatePolicy
+import java.time.LocalDate
 import java.util.Locale
 
 /**
- * v1.16 — 메인 우측 상단 ⚙ 버튼의 드롭다운 팝업(popup_settings_menu.xml)에서 고른
+ * v1.17 — 메인 우측 상단 ⚙ 버튼의 드롭다운 팝업(popup_settings_menu.xml)에서 고른
  * 설정 화면 하나만 여는 창.
  *
- *   · PANEL_API     : 🔑 API 입력 — data.go.kr · 네이버 Client ID/Secret · 카카오 REST API 키 + 저장 + 상태
- *   · PANEL_UPDATE  : 🔄 펌업 (앱 업데이트) — 현재 버전 v1.16 · 최신 버전 확인 · 앱 펌업 · sha256 안내
- *   · PANEL_SUPPORT : ☕ 후원하기 — 카카오페이 후원 QR 열기 + 법적 고지·출처 안내
+ *   · PANEL_CONDITIONS : 🔎 검색 조건 — 실거래가 비교 기간(6/9/12개월) · 지역(서울/인천/경기 + 구·시 자세히) ·
+ *                        평형/면적 · 급매 기준 % · 자동 스캔 간격. v1.16 까지 메인 화면에 있던 검색 조건 카드를
+ *                        v1.17 에서 이곳으로 옮겼다. 바꾸고 뒤로가기로 메인에 돌아오면 [MainActivity.onResume] 이
+ *                        조건 1줄 요약을 다시 그리고, 스캔 간격이 바뀌었으면 [DealMonitorService.rescheduleInterval] 로
+ *                        다음 스캔 예약을 새 간격에 맞춘다.
+ *   · PANEL_API        : 🔑 API 입력 — data.go.kr · 네이버 Client ID/Secret · 카카오 REST API 키 + 저장 + 상태
+ *   · PANEL_UPDATE     : 🔄 펌업 (앱 업데이트) — 현재 버전 v1.17 · 최신 버전 확인 · 앱 펌업 · sha256 안내
+ *   · PANEL_SUPPORT    : ☕ 후원하기 — 카카오페이 후원 QR 열기 + 법적 고지·출처 안내
  *
  * 「고급 검색 · 매물 직접 비교」는 v1.16 메인 화면(activity_main.xml)으로 나왔다.
  * 폰 단독 앱: 안경 연결·안경 음성 제어·안경 자동 펌업 항목은 없다.
@@ -32,6 +46,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PANEL = "panel"
+        const val PANEL_CONDITIONS = "conditions"
         const val PANEL_API = "api"
         const val PANEL_UPDATE = "update"
         const val PANEL_SUPPORT = "support"
@@ -43,17 +58,35 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private val updater by lazy { UpdateManager(this, prefs) }
     private var panel: String = PANEL_API
+    private var suppressWrites = false
 
     private lateinit var titleText: TextView
+    private lateinit var panelConditions: View
     private lateinit var panelApi: View
     private lateinit var panelUpdate: View
     private lateinit var panelSupport: View
+
+    // 🔎 검색 조건
+    private lateinit var periodGroup: RadioGroup
+    private lateinit var periodHint: TextView
+    private lateinit var sidoSeoul: CheckBox
+    private lateinit var sidoIncheon: CheckBox
+    private lateinit var sidoGyeonggi: CheckBox
+    private lateinit var regionSummary: TextView
+    private lateinit var areaGroup: RadioGroup
+    private lateinit var thresholdGroup: RadioGroup
+    private lateinit var intervalGroup: RadioGroup
+    private lateinit var intervalHint: TextView
+
+    // 🔑 API 입력
     private lateinit var inputDataKey: EditText
     private lateinit var inputNaverId: EditText
     private lateinit var inputNaverSecret: EditText
     private lateinit var inputKakaoKey: EditText
     private lateinit var keyStatus: TextView
     private lateinit var quoteKeyHint: TextView
+
+    // 🔄 펌업
     private lateinit var updateStatusText: TextView
     private lateinit var versionText: TextView
 
@@ -71,9 +104,22 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun bindViews() {
         titleText = findViewById(R.id.tvSettingsTitle)
+        panelConditions = findViewById(R.id.panelConditions)
         panelApi = findViewById(R.id.panelApi)
         panelUpdate = findViewById(R.id.panelUpdate)
         panelSupport = findViewById(R.id.panelSupport)
+
+        periodGroup = findViewById(R.id.periodGroup)
+        periodHint = findViewById(R.id.periodHint)
+        sidoSeoul = findViewById(R.id.sidoSeoul)
+        sidoIncheon = findViewById(R.id.sidoIncheon)
+        sidoGyeonggi = findViewById(R.id.sidoGyeonggi)
+        regionSummary = findViewById(R.id.regionSummary)
+        areaGroup = findViewById(R.id.areaGroup)
+        thresholdGroup = findViewById(R.id.thresholdGroup)
+        intervalGroup = findViewById(R.id.intervalGroup)
+        intervalHint = findViewById(R.id.intervalHint)
+
         inputDataKey = findViewById(R.id.inputDataKey)
         inputNaverId = findViewById(R.id.inputNaverId)
         inputNaverSecret = findViewById(R.id.inputNaverSecret)
@@ -91,6 +137,7 @@ class SettingsActivity : AppCompatActivity() {
         inputNaverSecret.setText(prefs.naverSecret)
         inputKakaoKey.setText(prefs.kakaoKey)
         updateKeyStatus()
+        loadConditions()
     }
 
     private fun wireListeners() {
@@ -98,22 +145,254 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSaveKeys).setOnClickListener { saveKeys() }
         findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener { checkForUpdate(showDialog = true) }
         findViewById<Button>(R.id.btnSupport).setOnClickListener { openUrl(prefs.supportUrl) }
+        wireConditionListeners()
     }
 
-    /** 드롭다운에서 고른 화면 하나만 보여 준다 (나머지 두 패널은 GONE) */
+    /** 드롭다운에서 고른 화면 하나만 보여 준다 (나머지 세 패널은 GONE) */
     private fun showPanel(which: String) {
         panel = which
+        panelConditions.visibility = if (which == PANEL_CONDITIONS) View.VISIBLE else View.GONE
         panelApi.visibility = if (which == PANEL_API) View.VISIBLE else View.GONE
         panelUpdate.visibility = if (which == PANEL_UPDATE) View.VISIBLE else View.GONE
         panelSupport.visibility = if (which == PANEL_SUPPORT) View.VISIBLE else View.GONE
         titleText.setText(
             when (which) {
+                PANEL_CONDITIONS -> R.string.title_conditions
                 PANEL_UPDATE -> R.string.title_update
                 PANEL_SUPPORT -> R.string.title_support
                 else -> R.string.title_api
             }
         )
         if (which == PANEL_API) updateKeyStatus()
+        if (which == PANEL_CONDITIONS) loadConditions()
+    }
+
+    // ── 🔎 검색 조건 (v1.17: 메인 화면에서 이곳으로 옮김) ────────────────
+
+    private fun loadConditions() {
+        suppressWrites = true
+        when (prefs.periodMonths) {
+            9 -> periodGroup.check(R.id.period9)
+            12 -> periodGroup.check(R.id.period12)
+            else -> periodGroup.check(R.id.period6)
+        }
+        when (prefs.areaBand) {
+            AreaBand.BAND_20 -> areaGroup.check(R.id.area20)
+            AreaBand.BAND_30 -> areaGroup.check(R.id.area30)
+            AreaBand.OVER_40 -> areaGroup.check(R.id.area40)
+            else -> areaGroup.check(R.id.areaAll)
+        }
+        when (prefs.thresholdPct.toInt()) {
+            3 -> thresholdGroup.check(R.id.thr3)
+            7 -> thresholdGroup.check(R.id.thr7)
+            10 -> thresholdGroup.check(R.id.thr10)
+            else -> thresholdGroup.check(R.id.thr5)
+        }
+        when (prefs.intervalDays) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
+        }
+        updateIntervalHint()
+        syncSidoChecks()
+        updatePeriodHint()
+        updateRegionSummary()
+        suppressWrites = false
+    }
+
+    private fun wireConditionListeners() {
+        periodGroup.setOnCheckedChangeListener { _, id ->
+            if (suppressWrites) return@setOnCheckedChangeListener
+            prefs.periodMonths = when (id) {
+                R.id.period9 -> 9
+                R.id.period12 -> 12
+                else -> 6
+            }
+            updatePeriodHint()
+        }
+
+        areaGroup.setOnCheckedChangeListener { _, id ->
+            if (suppressWrites) return@setOnCheckedChangeListener
+            prefs.areaBand = when (id) {
+                R.id.area20 -> AreaBand.BAND_20
+                R.id.area30 -> AreaBand.BAND_30
+                R.id.area40 -> AreaBand.OVER_40
+                else -> AreaBand.ALL
+            }
+        }
+
+        thresholdGroup.setOnCheckedChangeListener { _, id ->
+            if (suppressWrites) return@setOnCheckedChangeListener
+            prefs.thresholdPct = when (id) {
+                R.id.thr3 -> 3.0
+                R.id.thr7 -> 7.0
+                R.id.thr10 -> 10.0
+                else -> 5.0
+            }
+        }
+
+        intervalGroup.setOnCheckedChangeListener { _, id ->
+            if (suppressWrites) return@setOnCheckedChangeListener
+            when (id) {
+                R.id.int1d -> applyIntervalDays(ScanInterval.DEFAULT_DAYS)
+                R.id.int7d -> applyIntervalDays(7)
+                R.id.intOff -> applyIntervalDays(ScanInterval.OFF)
+                // 「수동입력」은 아래 버튼 클릭 리스너가 다이얼로그를 연다
+                // (이미 선택된 칩을 다시 눌러 값을 바꾸는 경우에도 열리도록)
+            }
+        }
+        // 이미 「수동입력」이 선택된 상태에서 한 번 더 누르면 다이얼로그를 다시 연다
+        findViewById<RadioButton>(R.id.intManual).setOnClickListener { showManualIntervalDialog() }
+
+        sidoSeoul.setOnClickListener { onSidoToggled(Sido.SEOUL, sidoSeoul.isChecked) }
+        sidoIncheon.setOnClickListener { onSidoToggled(Sido.INCHEON, sidoIncheon.isChecked) }
+        sidoGyeonggi.setOnClickListener { onSidoToggled(Sido.GYEONGGI, sidoGyeonggi.isChecked) }
+
+        findViewById<Button>(R.id.btnPickRegions).setOnClickListener { showRegionDialog() }
+    }
+
+    private fun updatePeriodHint() {
+        val window = TradeWindow.of(LocalDate.now(), prefs.period)
+        periodHint.text = "${window.label()} 실거래가와 비교"
+    }
+
+    private fun onSidoToggled(sido: Sido, checked: Boolean) {
+        val current = prefs.regionCodes.toMutableSet()
+        val codes = RegionCatalog.codesOf(sido)
+        if (checked) current.addAll(codes) else current.removeAll(codes.toSet())
+        prefs.regionCodes = RegionCatalog.resolve(current).map { it.lawdCd }
+        updateRegionSummary()
+    }
+
+    private fun syncSidoChecks() {
+        val codes = prefs.regionCodes.toSet()
+        sidoSeoul.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.SEOUL)) && codes.isNotEmpty()
+        sidoIncheon.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.INCHEON)) && codes.isNotEmpty()
+        sidoGyeonggi.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.GYEONGGI)) && codes.isNotEmpty()
+    }
+
+    private fun updateRegionSummary() {
+        val regions = RegionCatalog.resolve(prefs.regionCodes)
+        regionSummary.text = when {
+            regions.isEmpty() -> "선택된 지역 없음 — 시/도를 누르거나 '구·시 자세히 선택'"
+            regions.size <= 4 -> regions.joinToString(", ") { it.fullName }
+            else -> {
+                val head = regions.take(4).joinToString(", ") { it.fullName }
+                "$head 외 ${regions.size - 4}곳 (총 ${regions.size}곳)"
+            }
+        }
+        syncSidoChecks()
+    }
+
+    private fun showRegionDialog() {
+        val all = RegionCatalog.all
+        val labels = all.map { it.displayName }.toTypedArray()
+        val checked = all.map { prefs.regionCodes.contains(it.lawdCd) }.toBooleanArray()
+        AlertDialog.Builder(this)
+            .setTitle("지역 선택 (중복 가능)")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton("저장") { _, _ ->
+                val picked = all.filterIndexed { index, _ -> checked[index] }.map { it.lawdCd }
+                prefs.regionCodes = picked
+                updateRegionSummary()
+            }
+            .setNeutralButton("전체 해제") { _, _ ->
+                prefs.regionCodes = emptyList()
+                updateRegionSummary()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun updateIntervalHint() {
+        val days = prefs.intervalDays
+        val base = ScanInterval.detailLabel(days)
+        val migrated = prefs.lastIntervalMigration
+        intervalHint.text = if (migrated != null && migrated > 0) {
+            "$base · 이전 ${migrated}분 간격을 하루로 바꿨습니다"
+        } else {
+            base
+        }
+    }
+
+    /**
+     * 간격 저장 → 칩·안내줄 갱신.
+     * v1.17 — 스캔 예약 재동기화([DealMonitorService.rescheduleInterval])는 메인 화면 onResume 이 한다:
+     * [Prefs.lastScheduledIntervalDays] 와 [Prefs.intervalDays] 가 달라지면 메인이 돌아올 때 한 번 재예약한다.
+     */
+    private fun applyIntervalDays(days: Int) {
+        val value = ScanInterval.coerce(days)
+        prefs.intervalDays = value
+        val previous = suppressWrites
+        suppressWrites = true
+        when (value) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
+        }
+        suppressWrites = previous
+        updateIntervalHint()
+        Toast.makeText(this, ScanInterval.detailLabel(value), Toast.LENGTH_SHORT).show()
+    }
+
+    /** 「수동입력」 — 1~365일을 직접 입력받아 저장한다. 빈칸·0·음수·초과는 거부 */
+    private fun showManualIntervalDialog() {
+        val current = prefs.intervalDays
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "일 수 (1~365) — 예: 3"
+            setText(if (current > 0) current.toString() else "")
+            setSelectAllOnFocus(true)
+            textSize = 18f
+        }
+        val density = resources.displayMetrics.density
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding((24 * density).toInt(), (8 * density).toInt(), (24 * density).toInt(), 0)
+            addView(
+                input,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("자동 스캔 간격 직접 입력")
+            .setMessage("며칠마다 매물을 찾을지 1~365 사이로 입력하세요. (예: 3일, 14일, 30일)")
+            .setView(container)
+            .setPositiveButton("저장", null)
+            .setNegativeButton("취소") { _, _ -> syncIntervalChips() }
+            .create()
+        dialog.setOnCancelListener { syncIntervalChips() }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val days = ScanInterval.parseDays(input.text.toString())
+                if (days == null) {
+                    input.error = "1~365 사이 숫자를 입력하세요"
+                    Toast.makeText(this, "1~365 사이 숫자만 저장할 수 있습니다", Toast.LENGTH_SHORT).show()
+                } else {
+                    applyIntervalDays(days)
+                    dialog.dismiss()
+                }
+            }
+            input.requestFocus()
+        }
+        dialog.show()
+    }
+
+    /** 저장된 일 수에 맞춰 칩을 다시 고른다 (다이얼로그 취소·마이그레이션 후) */
+    private fun syncIntervalChips() {
+        val previous = suppressWrites
+        suppressWrites = true
+        when (prefs.intervalDays) {
+            0 -> intervalGroup.check(R.id.intOff)
+            1 -> intervalGroup.check(R.id.int1d)
+            7 -> intervalGroup.check(R.id.int7d)
+            else -> intervalGroup.check(R.id.intManual)
+        }
+        suppressWrites = previous
     }
 
     // ── 🔑 API 입력 ─────────────────────────────────────────────────────

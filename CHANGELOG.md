@@ -13,13 +13,14 @@
 로키드 AI 글래스 HUD 로 알려 주는 두 APK(폰 + 안경) 앱입니다.
 
 - 저장소: <https://github.com/ssil247-boop/balni-apt-deal>
-- 최신 테스트 빌드: v1.16 (`versionCode 17`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
+- 최신 테스트 빌드: v1.17 (`versionCode 18`) — Release [`apk-latest`](https://github.com/ssil247-boop/balni-apt-deal/releases/tag/apk-latest)
 - **이 저장소와 APK 는 개인 개발·테스트용이며 일반 사용자는 다운로드·설치하지 마세요.**
 
 ## 버전 요약
 
 | 버전 | versionCode | 날짜 | 핵심 변경 | 오류·수정 |
 | --- | --- | --- | --- | --- |
+| v1.17 | 18 | 2026-12-19 | **검색 조건도 ⚙ 설정 안으로** — 메인의 검색 조건 카드(기간·지역·평형/면적·급매 기준 %·자동 스캔 간격)를 `SettingsActivity` `PANEL_CONDITIONS`(🔎 검색 조건)로 옮기고 메인에는 **조건 1줄 요약**(`ConditionSummary.line`, 예: `조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`)만, 메인 카드 3개(매물 찾기+요약 · 고급 검색 · 급매 후보), ⚙ 드롭다운 팝업 **4줄**(🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 · ☕ 후원하기), 뒤로가기 시 `onResume` 이 요약 재표시 + 간격이 바뀌었으면 `rescheduleInterval` 재동기화(`Prefs.lastScheduledIntervalDays`) | 테스트 27개 추가·갱신(437개) |
 | v1.16 | 17 | 2026-12-19 | **폰 단독 앱 · 심플해진 메인 · ⚙ 드롭다운 3메뉴** — 안경 연결·음성 제어·안경 펌업 삭제(`GlassesLink`·`VoiceController`, 블루투스·마이크 권한), 메인 ① 매물 찾기 ② 검색 조건 ③ **고급 검색 · 매물 직접 비교**(실거래 급락 스위치·단지명/면적/호가 비교·테스트 알림) ④ 급매 후보, ⚙ 를 누르면 우측 상단 바로 아래 **둥근 흰색 드롭다운 팝업 3줄**(🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기) → 각 화면이 바로 열림, 칩 36dp→32dp | 테스트 16개 추가·갱신(426개) |
 | v1.15 | 16 | 2026-12-19 | **시간 경과 후 비정상종료 수정** — 안경 연결(블루투스 SPP)은 시간 제한 없는 `connectedDevice` 타입, 주기 스캔은 WorkManager 예약(스캔 중에만 잠깐 `dataSync`), `Service.onTimeout(startId, fgsType)` 오버라이드로 크래시 없이 정리+다음 스캔 재예약, `ForegroundServiceStartNotAllowedException`·`SecurityException` 방어, `START_NOT_STICKY`, 크래시 요약 저장 | 테스트 15개 추가(410개) + 7일 시뮬레이션 |
 | v1.14 | 15 | 2026-12-18 | **시장 동향·6억대 가격대 글 차단** — 공인중개사가 쓴 글이어도 `시장 동향`·`부동산 동향`·`거래 동향`·`매매 동향`·`전월세 시장`·`시장 흐름`·`월간/주간 동향`·`최근 실거래 자료`·`시황`·`동향` 표현이 있으면 즉시 제외(실제 제보: 이지영공인중개사사무소 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」), `6억대`·`6억원대`·`6억 5천대`·`6억 초반/중반/후반/초중반`·`6억대 초반`·`6억~7억`·`6~7억` 같은 가격대·범위 표현은 호가로 파싱·채택하지 않음(`Reason.VAGUE_PRICE`), `6억 5,000만원`·`7.2억` 확정 호가는 통과, `AlertCachePolicy` 형식 7→8 | 테스트 13개 추가(391개) + 60회 스트레스 |
@@ -37,6 +38,39 @@
 | v1.2 | 3 | 2026-12-17 | **자동 업데이트 · 안경 자동 펌업(APK 블루투스 전송 + SHA-256 검증) · 안경 음성 제어/폰 음성 명령** — GitHub Release `apk-latest` 확인, `업데이트 확인 · 자동 펌업`/`안경 자동 펌업`, `안경 음성 제어` 스위치와 `🎤 음성 명령`, 새버전 배너 | 개발 중 발견·수정 2건 + 시뮬레이션 테스트 15개 추가 |
 | v1.1 | 2 | 2026-12-17 | **`안경 연결 / 연결 중지` 버튼을 `매물 찾기 시작 / 종료` 와 분리** — 안경 연결(SPP 서버)과 주기 스캔을 독립 상태(`MonitorState`)로 관리, 연결 중지 시 안경 `clear`(TTS/오디오 중지) 전송, 폰 미리보기 갱신 | 개발 중 발견·수정 2건(아래) |
 | v1.0 | 1 | 2026-12-17 | 첫 배포. 폰↔안경 두 APK, 실거래가 6/9/12개월 비교, 서울·인천·경기 법정동코드 선택, 평형/타입 필터, 급매 기준 3·5·7·10%, 블루투스 SPP JSON 알림, 안경 초록 단색 HUD(상태줄 y=60), `매물 찾기 시작/종료` 토글, 테스트 가상 알림, 카카오페이 후원 | 개발 중 발견·수정 6건(아래) |
+
+## v1.17 (versionCode 18, 2026-12-19)
+
+### 왜 바꿨나
+성실님 요청 — 「검색 조건도 설정 안으로」.
+- v1.16 메인에는 아직 기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격을 고르는 **검색 조건 카드**가 있어 화면이 길었습니다.
+- v1.17 은 검색 조건 카드를 **⚙ → 🔎 검색 조건** 화면으로 옮기고, 메인에는 **현재 조건 1줄 요약**만 남겼습니다.
+
+### 바뀐 것
+1. **검색 조건을 ⚙ 설정 안으로** (`MainActivity.kt` · `activity_main.xml`)
+   - 메인에서 검색 조건 카드(비교 기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격)와 리스너·다이얼로그(`showRegionDialog` · `showManualIntervalDialog` 등)를 모두 뺐습니다.
+   - 상단 상태 카드 맨 아래에 **조건 1줄 요약** `conditionSummary`(`maxLines=1`, 회색 칩 배경) — `조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`. 문구는 shared 순수 함수 `ConditionSummary.line(...)` (`shared/.../ui/ConditionSummary.kt`). 시도는 서울 → 인천 → 경기 순, 지역이 없으면 `지역 없음`.
+   - 메인 카드 세 개: **① 매물 찾기 시작/종료 + 지금 한 번 스캔 + 마지막 스캔 + 조건 1줄 요약 ② 고급 검색 · 매물 직접 비교 ③ 급매 후보**.
+   - 「매물 직접 비교」에서 지역이 비어 있으면 `⚙ → 🔎 검색 조건` 안내와 함께 검색 조건 화면을 엽니다.
+2. **⚙ 드롭다운 팝업 4줄** (`popup_settings_menu.xml`) — **🔎 검색 조건** (`menuConditions` → `PANEL_CONDITIONS`) · **🔑 API 입력** · **🔄 펌업 (업데이트)** · **☕ 후원하기**
+3. **🔎 검색 조건 화면** (`activity_settings.xml` `panelConditions` · `SettingsActivity.kt` `PANEL_CONDITIONS = "conditions"`, `title_conditions`)
+   - 실거래가 비교 기간(6/9/12개월 · 기간 안내줄) · 지역(서울/인천/경기 칩 + `구·시 자세히 선택` · 선택 요약) · 평형/면적(전체/20평대/30평대/40평+) · 급매 기준 %(3/5/7/10%) · 자동 스캔 간격(하루/일주일/수동입력 1~365일/끄기 · 안내줄) · 25% 이상 낙폭 제외 안내. 네 패널 중 고른 하나만 보입니다.
+4. **돌아오면 즉시 반영** (`MainActivity.onResume` · `Prefs.lastScheduledIntervalDays` = `last_scheduled_interval_days`)
+   - `loadSettings()` 로 1줄 요약을 다시 그리고, `prefs.lastScheduledIntervalDays != prefs.intervalDays` 이면 `DealMonitorService.rescheduleInterval(this)` 로 다음 스캔 예약을 새 간격에 맞춘 뒤 반영값을 저장합니다(한 번만 재예약 · 앱을 다시 열어도 이어짐).
+5. **버전** — 폰 `versionCode 18 / versionName 1.17` (기존 debug 서명 키 유지), `glasses/build.gradle.kts` 도 18 / 1.17 로 맞춤. v1.15/v1.16 안전장치(폰 단독 · `dataSync` · WorkManager · `onTimeout` · `ForegroundPolicy` · `CrashRecorder`) 그대로.
+
+### 검증
+- 전체 테스트 **437개** 통과 (shared 267 · phone 151 · glasses 19), 실패 0 — 신규·갱신 27개
+  - `V117SettingsConditionsUiTest` 21 (v1.16 `V116PhoneOnlyUiTest` 갱신): 메인 카드 3개뿐 · 검색 조건 입력칸 26개가 메인에서 모두 빠짐 · `conditionSummary` 위치와 `maxLines=1` · `ConditionSummary.line` 사용 · `onResume` 의 요약 재표시와 `rescheduleInterval` 재동기화 · `Prefs.lastScheduledIntervalDays` · ⚙ 팝업 4줄 · 4패널 전환 · `panelConditions` 의 다섯 조건 입력칸과 `SettingsActivity` 저장 로직 · v1.15/v1.16 안전장치 · 버전 1.17/18
+  - `ConditionSummaryTest` 6: `조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`, 시도 순서, 지역 없음, 조각별 문구, 항상 5조각
+  - `V116ReleaseLiveTest` → `V117ReleaseLiveTest` (versionCode 18 · 1.17 · 폰 APK + sha256.txt, 안경 APK 없음)
+- 폰 APK `aapt2 dump badging` → `versionCode='18' versionName='1.17'`, debug 인증서 `SHA-256 e1044484…8462` (v1.16 과 같은 키)
+- 폰 APK 7,527,952B · SHA-256 `a7ee36b75ebfff15f170aaf1d02740d880c342e98aacd007ae8e7ff518ea0213`, 원격 재다운로드 `sha256sum -c sha256.txt` → OK
+
+### 미리보기
+- `screenshots/preview_phone_v1_17_main.png` — 새 메인(① 매물 찾기 + 조건 1줄 요약 ② 고급 검색 · 매물 직접 비교 ③ 급매 후보)
+- `screenshots/preview_phone_v1_17_settings.png` — 왼쪽 ⚙ 드롭다운 4줄, 오른쪽 🔎 검색 조건 화면
+- `screenshots/preview_phone_v1.png` — 새 메인(`preview_phone_v1_17_main.png`) 사본
 
 ## v1.16 (versionCode 17, 2026-12-19)
 

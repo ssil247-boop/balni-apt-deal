@@ -71,6 +71,17 @@ class Prefs(context: Context) {
     var lastIntervalMigration: Int? = null
         private set
 
+    /**
+     * v1.17 — 마지막으로 스캔 예약(WorkManager)에 반영한 자동 스캔 간격(일).
+     *
+     * 검색 조건 화면(SettingsActivity)에서 간격을 바꾸면 이 값과 [intervalDays] 가 달라진다.
+     * 메인 화면 onResume 에서 차이를 보고 한 번만 [DealMonitorService.rescheduleInterval] 를 부른다
+     * (설정 화면에서 홈 키로 나갔다가 앱을 다시 열어도 예약이 새 간격으로 맞는다).
+     */
+    var lastScheduledIntervalDays: Int
+        get() = sp.getInt(KEY_LAST_SCHEDULED_INTERVAL, -1)
+        set(value) = sp.edit().putInt(KEY_LAST_SCHEDULED_INTERVAL, value).apply()
+
     var dataKey: String
         get() = sp.getString(KEY_DATA_KEY, "") ?: ""
         set(value) = sp.edit().putString(KEY_DATA_KEY, value.trim()).apply()
@@ -280,6 +291,7 @@ class Prefs(context: Context) {
         private const val KEY_THRESHOLD = "threshold_pct"
         private const val KEY_INTERVAL_MINUTES = "interval_minutes"   // v1.3 이하 (분)
         private const val KEY_INTERVAL_DAYS = "interval_days"          // v1.4 (일)
+        private const val KEY_LAST_SCHEDULED_INTERVAL = "last_scheduled_interval_days"   // v1.17
         private const val NO_INTERVAL = Int.MIN_VALUE
         private const val KEY_DATA_KEY = "data_go_kr_service_key"
         private const val KEY_NAVER_ID = "naver_client_id"

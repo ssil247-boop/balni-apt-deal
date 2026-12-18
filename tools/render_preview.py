@@ -1106,6 +1106,348 @@ def build_v116_settings_preview():
     return out
 
 
+# ─────────────────────────── v1.17 미리보기 ───────────────────────────
+# 「검색 조건도 ⚙ 설정 안으로」
+#  · 메인: ① 매물 찾기 + 지금 한 번 스캔 + 마지막 스캔 + **조건 1줄 요약** ② 고급 검색 · 매물 직접 비교 ③ 급매 후보
+#  · ⚙ 드롭다운 4줄: 🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기
+#  · 🔎 검색 조건 화면: 기간 · 지역(서울/인천/경기 + 구·시 자세히) · 평형/면적 · 급매 기준 % · 자동 스캔 간격
+# activity_main.xml / activity_settings.xml / popup_settings_menu.xml 의 배치·색·문구를 그대로 흉내 낸다.
+
+V117_SUMMARY = "조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격"
+
+
+def _draw_v117_main():
+    """v1.17 메인 화면을 그려 (img, ⚙ 버튼 좌표 (gx0, gy0, gb)) 를 돌려준다.
+
+    ① 매물 찾기 시작/종료(+ 지금 한 번 스캔) + 마지막 스캔 + 현재 검색 조건 1줄 요약
+    ② 고급 검색 · 매물 직접 비교 (실거래 급락 스위치 · 단지명/면적/호가 · 비교 · 테스트 알림)
+    ③ 급매 후보 결과
+    검색 조건 카드는 없다 — ⚙ → 🔎 검색 조건 화면으로 옮겼다.
+    """
+    W = 1080
+    pad = 36
+    img = Image.new("RGB", (W, 4000), BG)
+    d = ImageDraw.Draw(img)
+    f_title = font(SANS, 52)
+    f_sub = font(SANS, 28)
+    f_card_title = font(SANS, 36)
+    f_label = font(SANS, 26)
+    f_body = font(SANS, 32)
+    f_small = font(SANS, 28)
+    f_hint = font(SANS, 22)
+
+    # 상태 바
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(SANS, 28), fill=TEXT)
+    d.text((W - 180, 18), "Wi-Fi  5G  ▮", font=font(SANS, 26), fill=TEXT)
+
+    # 상단 헤더: Balni 부동산 급매 + 우측 상단 ⚙ 설정 아이콘 버튼
+    hy = 86
+    d.text((pad, hy), "Balni 부동산 급매", font=f_title, fill=TEXT)
+    d.text((pad, hy + 60), "실거래가 대비 급매 감시", font=f_sub, fill=DIM)
+    gb = 100
+    gx0, gy0 = W - pad - gb, hy + 4
+    rounded(d, [gx0, gy0, gx0 + gb, gy0 + gb], radius=24, fill=SURFACE, outline=DIVIDER, width=2)
+    _gear(d, gx0 + gb / 2, gy0 + gb / 2, 25, PRIMARY, SURFACE)
+    y = hy + 128
+
+    def card(y0, h):
+        rounded(d, [pad, y0, W - pad, y0 + h], radius=28, fill=SURFACE, outline=DIVIDER)
+        return y0
+
+    cx = pad + 34
+    cw = W - 2 * (pad + 34)
+
+    # ① 매물 찾기 시작 / 종료 (+ 지금 한 번 스캔) + 마지막 스캔 + 조건 1줄 요약
+    ch = 34 + 40 + 24 + 126 + 18 + 98 + 18 + 30 + 16 + 54 + 34
+    card(y, ch)
+    cy = y + 34
+    d.ellipse([cx, cy + 8, cx + 24, cy + 32], fill=PRIMARY)
+    d.text((cx + 36, cy), "매물 찾는 중 · 1일 간격", font=f_body, fill=TEXT)
+    cy += 40 + 24
+    _fill_btn(d, cx, cy, cw, 126, "매물 찾기 종료", STOP, size=36)
+    cy += 126 + 18
+    _outline_btn(d, cx, cy, cw, 98, "지금 한 번 스캔", size=32)
+    cy += 98 + 18
+    d.text((cx, cy), "마지막 스캔: 12-19 07:58 · 단지 6곳 확인 · 급매 후보 1건", font=f_small, fill=DIM)
+    cy += 30 + 16
+    # v1.17 — 검색 조건 카드 대신 1줄 요약 (bg_chip_off: 회색 칩 배경 · primary_dark · 한 줄)
+    rounded(d, [cx, cy, cx + cw, cy + 54], radius=18, fill=CHIP_BG, outline=DIVIDER)
+    d.text((cx + 18, cy + 12), V117_SUMMARY, font=font(SANS, 25), fill=PRIMARY_DARK)
+    cy += 54 + 34
+    y += ch + 28
+
+    # ② 고급 검색 · 매물 직접 비교
+    hint_drop = wrap_draw(
+        d,
+        "켜면 급매물 뒤에 「최근 3개월 최저 실거래 vs 직전 평균」 카드가 함께 올라옵니다. 매물이 아니라 지난 거래이므로 기본은 꺼져 있습니다.",
+        f_hint, cw)
+    ch = 34 + 38 + 10 + 48 + len(hint_drop) * 26 + 18 + 14
+    ch += 30 + 10 + 104 + 12 + 104 + 14 + 104 + 14 + 84 + 34
+    card(y, ch)
+    cy = y + 34
+    d.text((cx, cy), "고급 검색 · 매물 직접 비교", font=f_card_title, fill=TEXT)
+    cy += 38 + 10
+    cy = switch_row(d, cx, cy, cw, "실거래 급락도 함께 보기 (고급 · 기본 꺼짐)", False, size=26) + 8
+    for line in hint_drop:
+        d.text((cx, cy), line, font=f_hint, fill=DIM)
+        cy += 26
+    cy += 18
+    d.line([cx, cy, cx + cw, cy], fill=DIVIDER, width=2)
+    cy += 14
+    d.text((cx, cy), "매물 직접 비교", font=font(SANS, 30), fill=TEXT)
+    cy += 34 + 8
+    rounded(d, [cx, cy, cx + cw, cy + 104], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + 22, cy + 30), "단지명", font=font(SANS, 28), fill="#9CA3AF")
+    cy += 104 + 12
+    field_w = (cw - 16) * (1 / 2.2)
+    rounded(d, [cx, cy, cx + field_w, cy + 104], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + 22, cy + 30), "전용면적(㎡)", font=font(SANS, 28), fill="#9CA3AF")
+    rounded(d, [cx + field_w + 16, cy, cx + cw, cy + 104], radius=18, fill="#F9FAFB", outline=DIVIDER)
+    d.text((cx + field_w + 38, cy + 30), "매물 호가(만원)", font=font(SANS, 28), fill="#9CA3AF")
+    cy += 104 + 14
+    _fill_btn(d, cx, cy, cw, 104, "실거래가와 비교", PRIMARY, size=30)
+    cy += 104 + 14
+    _outline_btn(d, cx, cy, cw, 84, "테스트 알림", size=28)
+    cy += 84 + 34
+    y += ch + 28
+
+    # ③ 결과값: 급매 후보
+    inner_x = cx + 29
+    inner_w = cw - 58
+    loc = "인천 검단구 당하동"
+    apt = "호반써밋1차"
+    badge = "16.3% 낮음"
+    area_text = "35평형 · 84.97㎡ · 34A 타입(30평대)"
+    price = "매물 7억 2,000만원"
+    compare_text = "2026.12.05 실거래 8억 6,000만원 대비 1억 4,000만원(16.3%) 낮음"
+    review_text = "실거주 후기: 지하철역까지 도보 5분, 단지 안이 조용하고 주차 공간이 넉넉합니다."
+    src_text = "당근부동산 · 출처 글 2026.12.16 작성"
+    trades_text = "최근 실거래: 2026.12.05 8억 6,000만원 · 2026.11.12 8억 6,000만원"
+
+    f26, f23 = font(SANS, 26), font(SANS, 23)
+    cmp_lines = wrap_draw(d, compare_text, f26, inner_w)
+    rev_lines = wrap_draw(d, review_text, f26, inner_w)
+    card_h = 29 + 52 + 44 + 36 + 60 + 36 * len(cmp_lines) + 36 * len(rev_lines) + 6 + 54 + 36 + 68 + 29
+
+    ch = 34 + 38 + 18 + card_h + 34
+    card(y, ch)
+    cy = y + 34
+    d.text((cx, cy), "급매 후보", font=f_card_title, fill=TEXT)
+    cy += 38 + 18
+    rounded(d, [cx, cy, cx + cw, cy + card_h], radius=20, fill="#F9FAFB", outline=DIVIDER)
+    iy = cy + 29
+    lw = d.textlength(loc, font=f26) + 32
+    rounded(d, [inner_x, iy - 4, inner_x + lw, iy + 40], radius=12, fill="#EFF3F6", outline="#D8DEE6")
+    d.text((inner_x + 16, iy + 2), loc, font=f26, fill=PRIMARY_DARK)
+    iy += 52
+    d.text((inner_x, iy), apt, font=font(SANS, 34), fill=TEXT)
+    bw = d.textlength(badge, font=f26) + 32
+    rounded(d, [inner_x + inner_w - bw, iy - 4, inner_x + inner_w, iy + 40], radius=12, fill=TAG_LOW)
+    d.text((inner_x + inner_w - bw + 16, iy + 2), badge, font=f26, fill=PRIMARY)
+    iy += 44
+    d.text((inner_x, iy), area_text, font=f26, fill=DIM)
+    iy += 36
+    d.text((inner_x, iy), price, font=font(SANS, 46), fill=TEXT)
+    iy += 60
+    for line in cmp_lines:
+        d.text((inner_x, iy), line, font=f26, fill=PRIMARY)
+        iy += 36
+    for line in rev_lines:
+        d.text((inner_x, iy), line, font=f26, fill=DIM)
+        iy += 36
+    iy += 6
+    d.text((inner_x, iy + 12), src_text, font=f23, fill=DIM)
+    lab_src = "[출처 글]"
+    sw = d.textlength(lab_src, font=f23) + 30
+    sx = inner_x + inner_w - sw
+    rounded(d, [sx, iy, sx + sw, iy + 46], radius=16, fill=SURFACE, outline=PRIMARY, width=2)
+    d.text((sx + 15, iy + 11), lab_src, font=f23, fill=PRIMARY)
+    iy += 54
+    d.text((inner_x, iy), trades_text, font=f23, fill=DIM)
+    iy += 36
+    bw2 = (inner_w - 24) / 3
+    for i, lab in enumerate(["네이버부동산", "호갱노노", "평면도·후기"]):
+        bx = inner_x + i * (bw2 + 12)
+        rounded(d, [bx, iy, bx + bw2, iy + 68], radius=18, fill=SURFACE, outline=PRIMARY, width=2)
+        tw = d.textlength(lab, font=font(SANS, 24))
+        d.text((bx + (bw2 - tw) / 2, iy + 20), lab, font=font(SANS, 24), fill=PRIMARY)
+    y += ch + 24
+
+    img = img.crop((0, 0, W, int(y)))
+    return img, (gx0, gy0, gb)
+
+
+def _draw_v117_popup_over_main():
+    """v1.17 메인 위에 ⚙ 드롭다운 팝업 4줄을 띄운 합성 화면."""
+    from PIL import ImageFilter
+
+    main_img, (gx0, gy0, gb) = _draw_v117_main()
+    W, H = main_img.size
+    img = main_img.convert("RGBA")
+
+    pw, rh, pad_v = 560, 132, 14
+    ph = pad_v * 2 + rh * 4
+    right = W - 36
+    left = right - pw
+    top = gy0 + gb + 14
+
+    shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle([left, top + 12, left + pw, top + 12 + ph], radius=40, fill=(0, 0, 0, 72))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
+    img = Image.alpha_composite(img, shadow)
+
+    d = ImageDraw.Draw(img)
+    rounded(d, [left, top, left + pw, top + ph], radius=40, fill=SURFACE)
+    d.rounded_rectangle([left, top, left + pw, top + ph], radius=40, outline="#ECEFF1", width=2)
+
+    rows = [("🔎", "검색 조건"), ("🔑", "API 입력"), ("🔄", "펌업 (업데이트)"), ("☕", "후원하기")]
+    f_row = font(SANS, 40)
+    for i, (emoji, label) in enumerate(rows):
+        ry = top + pad_v + i * rh
+        mid = ry + rh / 2
+        em = _emoji_img(emoji, 46)
+        tx = left + 46
+        if em is not None:
+            img.paste(em, (int(tx), int(mid - 23)), em)
+        tx += 46 + 24
+        d.text((tx, mid - 26), label, font=f_row, fill=TEXT)
+    return img.convert("RGB")
+
+
+def _draw_v117_conditions_screen():
+    """SettingsActivity PANEL_CONDITIONS — v1.17 🔎 검색 조건 화면 (메인에서 옮겨 온 다섯 조건)."""
+    W = 1080
+    pad = 36
+    img = Image.new("RGB", (W, 3000), BG)
+    d = ImageDraw.Draw(img)
+    f_title = font(SANS, 50)
+    f_card_title = font(SANS, 36)
+    f_label = font(SANS, 26)
+    f_hint = font(SANS, 22)
+
+    # 상태 바
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(SANS, 28), fill=TEXT)
+    d.text((W - 180, 18), "Wi-Fi  5G  ▮", font=font(SANS, 26), fill=TEXT)
+
+    # 헤더: 뒤로가기 버튼 + 🔎 검색 조건
+    hy = 82
+    bb = 96
+    rounded(d, [pad, hy, pad + bb, hy + bb], radius=24, fill=SURFACE, outline=DIVIDER, width=2)
+    _arrow_back(d, pad + bb / 2, hy + bb / 2, 40, TEXT)
+    em = _emoji_img("🔎", 52)
+    tx = pad + bb + 26
+    if em is not None:
+        img.paste(em, (int(tx), int(hy + bb / 2 - 26)), em)
+    d.text((tx + 62, hy + 16), "검색 조건", font=f_title, fill=TEXT)
+
+    y = hy + bb + 30
+    cx = pad + 34
+    cw = W - 2 * (pad + 34)
+
+    # 카드 (panelConditions, bg_card)
+    rounded(d, [pad, y, W - pad, y + 1620], radius=28, fill=SURFACE, outline=DIVIDER)
+    cy = y + 34
+    d.text((cx, cy), "검색 조건", font=f_card_title, fill=TEXT)
+    cy += 38 + 18
+
+    d.text((cx, cy), "실거래가 비교 기간", font=f_label, fill=DIM)
+    cy += 30 + 10
+    cy = _chips(d, cx, cy, cw, ["6개월", "9개월", "1년"], 2) + 8
+    d.text((cx, cy), "2026.01 ~ 2026.12 (1년) 실거래가와 비교", font=f_hint, fill=DIM)
+    cy += 26 + 18
+
+    d.text((cx, cy), "지역", font=f_label, fill=DIM)
+    cy += 30 + 10
+    fnt = font(SANS, 28)
+    cw3 = (cw - 24) / 3
+    for i, (lab, on) in enumerate([("서울", True), ("인천", True), ("경기", False)]):
+        chip(d, cx + i * (cw3 + 12), cy, cw3, 96, lab, on, fnt)
+    cy += 96 + 10
+    rbtn = 300
+    d.text((cx, cy + 24), "서울 강남구, 서울 송파구, 인천 연수구 외 22곳 (총 25곳)", font=font(SANS, 22), fill=DIM)
+    _outline_btn(d, cx + cw - rbtn, cy, rbtn, 70, "구·시 자세히 선택", size=24, radius=18)
+    cy += 78 + 18
+
+    d.text((cx, cy), "평형 / 면적", font=f_label, fill=DIM)
+    cy += 30 + 10
+    cy = _chips(d, cx, cy, cw, ["전체", "20평대", "30평대", "40평+"], 2) + 18
+
+    d.text((cx, cy), "급매 기준 %", font=f_label, fill=DIM)
+    cy += 30 + 10
+    cy = _chips(d, cx, cy, cw, ["3%", "5%", "7%", "10%"], 1) + 18
+
+    d.text((cx, cy), "자동 스캔 간격", font=f_label, fill=DIM)
+    cy += 30 + 10
+    cy = _chips(d, cx, cy, cw, ["하루", "일주일", "수동입력", "끄기"], 0) + 10
+    d.text((cx, cy), "현재 1일 간격 (24시간)", font=f_hint, fill=DIM)
+    cy += 26 + 18
+
+    for line in wrap_draw(
+            d,
+            "기준가 대비 25% 이상 낮은 거래·호가는 이상치(전세·오타·다른 단지)로 보고 제외합니다 · 실제 급매 3~24%만 알립니다",
+            f_hint, cw):
+        d.text((cx, cy), line, font=f_hint, fill=DIM)
+        cy += 26
+    cy += 20
+
+    # 아래쪽: 변경 후 안내 (뒤로가기로 메인에 돌아오면 요약·주기 반영)
+    rounded(d, [cx, cy, cx + cw, cy + 180], radius=20, fill=CHIP_BG, outline=DIVIDER)
+    d.text((cx + 22, cy + 20), "바꾸고 뒤로가기로 돌아오면 메인의 조건 1줄 요약이 바로 바뀝니다.", font=font(SANS, 24), fill=PRIMARY_DARK)
+    d.text((cx + 22, cy + 64), "자동 스캔 간격을 바꾸면 다음 스캔 예약도 새 간격으로 다시 잡습니다.", font=font(SANS, 24), fill=PRIMARY_DARK)
+    d.text((cx + 22, cy + 116), f"메인 요약 예: {V117_SUMMARY}", font=font(SANS, 22), fill=DIM)
+    cy += 180 + 30
+
+    img = img.crop((0, 0, W, int(cy)))
+    return img
+
+
+def build_v117_main_preview():
+    """v1.17 메인 — ① 매물 찾기 + 조건 1줄 요약 ② 고급 검색 · 매물 직접 비교 ③ 급매 후보."""
+    img, _ = _draw_v117_main()
+    out = os.path.join(OUT, "preview_phone_v1_17_main.png")
+    img.save(out)
+    os.makedirs(V116_OUT_REPO, exist_ok=True)
+    img.save(os.path.join(V116_OUT_REPO, "preview_phone_v1_17_main.png"))
+    # 최신 메인 사본
+    img.save(os.path.join(V116_OUT_REPO, "preview_phone_v1.png"))
+    img.save(os.path.join(OUT, "preview_phone_v1.png"))
+    return out
+
+
+def build_v117_settings_preview():
+    """v1.17 설정 — 왼쪽: ⚙ 드롭다운 팝업 4줄(🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기)
+    오른쪽: 🔎 검색 조건 화면(기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격)."""
+    left_img = _draw_v117_popup_over_main()
+    right_img = _draw_v117_conditions_screen()
+
+    pad, caption_h, gap = 36, 104, 36
+    W = pad * 2 + left_img.width + gap + right_img.width
+    top = pad + caption_h
+    H = top + max(left_img.height, right_img.height) + pad + 56
+    img = Image.new("RGB", (W, H), "#101214")
+    d = ImageDraw.Draw(img)
+    d.text((pad, 20), "Balni 부동산 급매 v1.17 — 설정 드롭다운 4줄 · 검색 조건 화면", font=font(SANS, 30), fill="#FFFFFF")
+    d.text((pad, 64),
+           "왼쪽: 메인 우측 상단 설정 버튼을 누르면 뜨는 팝업(검색 조건 · API 입력 · 펌업 · 후원하기)  ·  오른쪽: 검색 조건 화면(메인에서 옮겨 온 다섯 조건)",
+           font=font(SANS, 22), fill="#9AA3AE")
+    img.paste(left_img, (pad, top))
+    img.paste(right_img, (pad + left_img.width + gap, top))
+    d.rectangle([pad - 2, top - 2, pad + left_img.width + 1, top + left_img.height + 1], outline="#2A2F35")
+    rx = pad + left_img.width + gap
+    d.rectangle([rx - 2, top - 2, rx + right_img.width + 1, top + right_img.height + 1], outline="#2A2F35")
+    d.text((pad, H - 44), "메인 요약 1줄: 조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격  —  바꾸고 뒤로가기로 돌아오면 onResume 에서 요약·스캔 주기(rescheduleInterval)를 다시 맞춥니다",
+           font=font(SANS, 22), fill="#9AA3AE")
+
+    out = os.path.join(OUT, "preview_phone_v1_17_settings.png")
+    img.save(out)
+    os.makedirs(V116_OUT_REPO, exist_ok=True)
+    img.save(os.path.join(V116_OUT_REPO, "preview_phone_v1_17_settings.png"))
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     print(build_phone_preview())
@@ -1118,3 +1460,5 @@ if __name__ == "__main__":
     print(build_glasses_preview())
     print(build_v116_main_preview())
     print(build_v116_settings_preview())
+    print(build_v117_main_preview())
+    print(build_v117_settings_preview())

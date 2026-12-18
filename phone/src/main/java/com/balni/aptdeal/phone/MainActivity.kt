@@ -12,52 +12,49 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.balni.aptdeal.shared.calc.ScanInterval
-import com.balni.aptdeal.shared.calc.TradeWindow
 import com.balni.aptdeal.shared.link.DealLinks
-import com.balni.aptdeal.shared.model.AreaBand
 import com.balni.aptdeal.shared.model.RegionCatalog
-import com.balni.aptdeal.shared.model.Sido
 import com.balni.aptdeal.shared.protocol.AlertCachePolicy
 import com.balni.aptdeal.shared.protocol.DealAlert
+import com.balni.aptdeal.shared.ui.ConditionSummary
 import com.balni.aptdeal.shared.ui.DealCardTexts
 import com.balni.aptdeal.shared.update.UpdatePolicy
 import java.text.SimpleDateFormat
-import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
 /**
- * v1.16 — 심플해진 메인 화면.
+ * v1.17 — 검색 조건도 ⚙ 설정 안으로.
  *
- *   ① 매물 찾기 시작/종료 (+ 지금 한 번 스캔)
- *   ② 검색 조건 (기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격 — 콤팩트)
- *   ③ 고급 검색 · 매물 직접 비교 (실거래 급락도 함께 보기 스위치 · 단지명/면적/호가 비교 · 테스트 알림)
- *   ④ 결과값 (급매 후보 카드 목록 + 빈 상태 안내)
+ *   ① 매물 찾기 시작/종료 (+ 지금 한 번 스캔) + 현재 검색 조건 1줄 요약(`conditionSummary`)
+ *   ② 고급 검색 · 매물 직접 비교 (실거래 급락도 함께 보기 스위치 · 단지명/면적/호가 비교 · 테스트 알림)
+ *   ③ 결과값 (급매 후보 카드 목록 + 빈 상태 안내)
  *
- * 우측 상단 ⚙ 버튼을 누르면 그 아래에 둥근 흰색 드롭다운 팝업([popup_settings_menu.xml])이 뜨고
+ * 검색 조건 카드(기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격)는 v1.16 까지 메인에 있었지만
+ * v1.17 부터 ⚙ 드롭다운 팝업([popup_settings_menu.xml])의 **🔎 검색 조건** → [SettingsActivity] PANEL_CONDITIONS
+ * 화면에 있다. 메인은 [ConditionSummary] 한 줄만 보여 주고, 검색 조건 화면에서 바꾸고 돌아오면
+ * [onResume] 에서 요약을 다시 그리고 스캔 간격이 바뀌었으면 [DealMonitorService.rescheduleInterval] 로
+ * 다음 스캔 예약을 새 간격에 맞춘다.
+ *
+ * 우측 상단 ⚙ 버튼을 누르면 그 아래에 둥근 흰색 드롭다운 팝업 4줄이 뜬다.
+ *   · 🔎 검색 조건       → [SettingsActivity] PANEL_CONDITIONS
  *   · 🔑 API 입력        → [SettingsActivity] PANEL_API
  *   · 🔄 펌업 (업데이트) → [SettingsActivity] PANEL_UPDATE
  *   · ☕ 후원하기        → [SettingsActivity] PANEL_SUPPORT
- * 한 화면이 바로 열린다.
  * 안경 연결·음성 검색 기능은 v1.16 에서 삭제했다 (폰 단독 앱).
  */
 class MainActivity : AppCompatActivity() {
@@ -70,16 +67,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var lastScanText: TextView
-    private lateinit var periodGroup: RadioGroup
-    private lateinit var periodHint: TextView
-    private lateinit var sidoSeoul: CheckBox
-    private lateinit var sidoIncheon: CheckBox
-    private lateinit var sidoGyeonggi: CheckBox
-    private lateinit var regionSummary: TextView
-    private lateinit var areaGroup: RadioGroup
-    private lateinit var thresholdGroup: RadioGroup
-    private lateinit var intervalGroup: RadioGroup
-    private lateinit var intervalHint: TextView
+    private lateinit var conditionSummary: TextView
     private lateinit var candidateContainer: LinearLayout
     private lateinit var emptyResult: TextView
     private lateinit var btnScanNow: Button
@@ -128,8 +116,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 설정 화면(⚙)에서 API 키·급락 옵션·조건을 바꾸고 돌아오면 다시 읽는다
+        // v1.17 — ⚙ → 🔎 검색 조건(또는 다른 설정)에서 바꾸고 돌아오면 조건 1줄 요약을 다시 그린다
         loadSettings()
+        // v1.17 — 자동 스캔 간격이 마지막 예약 반영값과 다르면(검색 조건 화면에서 바꿈) 다음 시각을 새 간격으로 다시 잡는다
+        if (prefs.lastScheduledIntervalDays != prefs.intervalDays) {
+            DealMonitorService.rescheduleInterval(this)
+            prefs.lastScheduledIntervalDays = prefs.intervalDays
+        }
         renderAlerts(prefs.lastAlerts)
         refreshRunningState()
     }
@@ -140,16 +133,7 @@ class MainActivity : AppCompatActivity() {
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         lastScanText = findViewById(R.id.lastScanText)
-        periodGroup = findViewById(R.id.periodGroup)
-        periodHint = findViewById(R.id.periodHint)
-        sidoSeoul = findViewById(R.id.sidoSeoul)
-        sidoIncheon = findViewById(R.id.sidoIncheon)
-        sidoGyeonggi = findViewById(R.id.sidoGyeonggi)
-        regionSummary = findViewById(R.id.regionSummary)
-        areaGroup = findViewById(R.id.areaGroup)
-        thresholdGroup = findViewById(R.id.thresholdGroup)
-        intervalGroup = findViewById(R.id.intervalGroup)
-        intervalHint = findViewById(R.id.intervalHint)
+        conditionSummary = findViewById(R.id.conditionSummary)
         candidateContainer = findViewById(R.id.candidateContainer)
         emptyResult = findViewById(R.id.emptyResult)
         btnScanNow = findViewById(R.id.btnScanNow)
@@ -158,53 +142,37 @@ class MainActivity : AppCompatActivity() {
         inputComplex = findViewById(R.id.inputComplex)
         inputArea = findViewById(R.id.inputArea)
         inputAsking = findViewById(R.id.inputAsking)
-
-        areaGroup.check(R.id.areaAll)
-        thresholdGroup.check(R.id.thr5)
-        periodGroup.check(R.id.period6)
-        syncIntervalChips()
     }
 
-    // ── 검색 조건 불러오기 ─────────────────────────────────────────────
+    // ── 검색 조건 1줄 요약 · 설정 불러오기 ──────────────────────────────
 
+    /**
+     * v1.17 — 메인은 검색 조건 입력칸(기간·지역·평형·%·간격)을 가지지 않는다.
+     * 저장된 값을 다시 읽어 스위치와 1줄 요약만 갱신한다. 조건 변경은 ⚙ → 🔎 검색 조건에서.
+     */
     private fun loadSettings() {
         suppressWrites = true
-        when (prefs.periodMonths) {
-            9 -> periodGroup.check(R.id.period9)
-            12 -> periodGroup.check(R.id.period12)
-            else -> periodGroup.check(R.id.period6)
-        }
-        when (prefs.areaBand) {
-            AreaBand.BAND_20 -> areaGroup.check(R.id.area20)
-            AreaBand.BAND_30 -> areaGroup.check(R.id.area30)
-            AreaBand.OVER_40 -> areaGroup.check(R.id.area40)
-            else -> areaGroup.check(R.id.areaAll)
-        }
-        when (prefs.thresholdPct.toInt()) {
-            3 -> thresholdGroup.check(R.id.thr3)
-            7 -> thresholdGroup.check(R.id.thr7)
-            10 -> thresholdGroup.check(R.id.thr10)
-            else -> thresholdGroup.check(R.id.thr5)
-        }
-        when (prefs.intervalDays) {
-            0 -> intervalGroup.check(R.id.intOff)
-            1 -> intervalGroup.check(R.id.int1d)
-            7 -> intervalGroup.check(R.id.int7d)
-            else -> intervalGroup.check(R.id.intManual)
-        }
-        updateIntervalHint()
-        syncSidoChecks()
-        updatePeriodHint()
-        updateRegionSummary()
         switchTradeDrops.isChecked = prefs.includeTradeDrops
+        updateConditionSummary()
         suppressWrites = false
+    }
+
+    /** v1.17 — 현재 설정된 검색 조건 1줄: `조건: 1년 · 인천/서울 25곳 · 30평대 · 5% · 1일 간격` */
+    private fun updateConditionSummary() {
+        conditionSummary.text = ConditionSummary.line(
+            period = prefs.period,
+            regions = RegionCatalog.resolve(prefs.regionCodes),
+            band = prefs.areaBand,
+            thresholdPct = prefs.thresholdPct,
+            intervalDays = prefs.intervalDays
+        )
     }
 
     private fun wireListeners() {
         btnSettings.setOnClickListener { showSettingsPopup() }
         updateBanner.setOnClickListener { openSettingsPanel(SettingsActivity.PANEL_UPDATE) }
 
-        // ③ 고급 검색 · 매물 직접 비교 — v1.16 에서 메인으로 다시 나온 항목들
+        // ② 고급 검색 · 매물 직접 비교
         switchTradeDrops.setOnCheckedChangeListener { _, checked ->
             if (suppressWrites) return@setOnCheckedChangeListener
             prefs.includeTradeDrops = checked
@@ -215,55 +183,6 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "가상 급매 카드를 결과 목록에 넣었습니다", Toast.LENGTH_SHORT).show()
             renderAlerts(prefs.lastAlerts)
         }
-
-        periodGroup.setOnCheckedChangeListener { _, id ->
-            if (suppressWrites) return@setOnCheckedChangeListener
-            prefs.periodMonths = when (id) {
-                R.id.period9 -> 9
-                R.id.period12 -> 12
-                else -> 6
-            }
-            updatePeriodHint()
-        }
-
-        areaGroup.setOnCheckedChangeListener { _, id ->
-            if (suppressWrites) return@setOnCheckedChangeListener
-            prefs.areaBand = when (id) {
-                R.id.area20 -> AreaBand.BAND_20
-                R.id.area30 -> AreaBand.BAND_30
-                R.id.area40 -> AreaBand.OVER_40
-                else -> AreaBand.ALL
-            }
-        }
-
-        thresholdGroup.setOnCheckedChangeListener { _, id ->
-            if (suppressWrites) return@setOnCheckedChangeListener
-            prefs.thresholdPct = when (id) {
-                R.id.thr3 -> 3.0
-                R.id.thr7 -> 7.0
-                R.id.thr10 -> 10.0
-                else -> 5.0
-            }
-        }
-
-        intervalGroup.setOnCheckedChangeListener { _, id ->
-            if (suppressWrites) return@setOnCheckedChangeListener
-            when (id) {
-                R.id.int1d -> applyIntervalDays(ScanInterval.DEFAULT_DAYS)
-                R.id.int7d -> applyIntervalDays(7)
-                R.id.intOff -> applyIntervalDays(ScanInterval.OFF)
-                // 「수동입력」은 아래 버튼 클릭 리스너가 다이얼로그를 연다
-                // (이미 선택된 칩을 다시 눌러 값을 바꾸는 경우에도 열리도록)
-            }
-        }
-        // 이미 「수동입력」이 선택된 상태에서 한 번 더 누르면 다이얼로그를 다시 연다
-        findViewById<RadioButton>(R.id.intManual).setOnClickListener { showManualIntervalDialog() }
-
-        sidoSeoul.setOnClickListener { onSidoToggled(Sido.SEOUL, sidoSeoul.isChecked) }
-        sidoIncheon.setOnClickListener { onSidoToggled(Sido.INCHEON, sidoIncheon.isChecked) }
-        sidoGyeonggi.setOnClickListener { onSidoToggled(Sido.GYEONGGI, sidoGyeonggi.isChecked) }
-
-        findViewById<Button>(R.id.btnPickRegions).setOnClickListener { showRegionDialog() }
 
         btnToggle.setOnClickListener {
             if (DealMonitorService.isScanRunning()) {
@@ -297,8 +216,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.16 — ⚙ 버튼을 누르면 별도 화면이 아니라 그 버튼 바로 아래에
-     * 둥근 흰색 드롭다운 팝업(3줄: 🔑 API 입력 · 🔄 펌업 · ☕ 후원하기)을 띄운다.
+     * v1.17 — ⚙ 버튼을 누르면 별도 화면이 아니라 그 버튼 바로 아래에 둥근 흰색 드롭다운 팝업을 띄운다.
+     * 4줄: 🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 (업데이트) · ☕ 후원하기
      */
     private fun showSettingsPopup() {
         settingsPopup?.dismiss()
@@ -314,6 +233,10 @@ class MainActivity : AppCompatActivity() {
         popup.isOutsideTouchable = true
         popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         popup.elevation = 12f * density
+        content.findViewById<View>(R.id.menuConditions).setOnClickListener {
+            popup.dismiss()
+            openSettingsPanel(SettingsActivity.PANEL_CONDITIONS)
+        }
         content.findViewById<View>(R.id.menuApi).setOnClickListener {
             popup.dismiss()
             openSettingsPanel(SettingsActivity.PANEL_API)
@@ -333,7 +256,7 @@ class MainActivity : AppCompatActivity() {
         popup.showAsDropDown(btnSettings, xOffset, (6 * density).toInt())
     }
 
-    /** ⚙ 드롭다운에서 고른 설정 화면(API 입력 · 펌업 · 후원하기)을 바로 연다 */
+    /** ⚙ 드롭다운에서 고른 설정 화면(검색 조건 · API 입력 · 펌업 · 후원하기)을 바로 연다 */
     private fun openSettingsPanel(panel: String) {
         startActivity(SettingsActivity.intent(this, panel))
     }
@@ -346,151 +269,6 @@ class MainActivity : AppCompatActivity() {
             updateBanner.text = banner
             updateBanner.visibility = if (banner.isBlank()) View.GONE else View.VISIBLE
         }
-    }
-
-    // ── 지역 선택 ──────────────────────────────────────────────────────
-
-    private fun onSidoToggled(sido: Sido, checked: Boolean) {
-        val current = prefs.regionCodes.toMutableSet()
-        val codes = RegionCatalog.codesOf(sido)
-        if (checked) current.addAll(codes) else current.removeAll(codes.toSet())
-        prefs.regionCodes = RegionCatalog.resolve(current).map { it.lawdCd }
-        updateRegionSummary()
-    }
-
-    private fun syncSidoChecks() {
-        val codes = prefs.regionCodes.toSet()
-        sidoSeoul.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.SEOUL)) && codes.isNotEmpty()
-        sidoIncheon.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.INCHEON)) && codes.isNotEmpty()
-        sidoGyeonggi.isChecked = codes.containsAll(RegionCatalog.codesOf(Sido.GYEONGGI)) && codes.isNotEmpty()
-    }
-
-    private fun updateRegionSummary() {
-        val regions = RegionCatalog.resolve(prefs.regionCodes)
-        regionSummary.text = when {
-            regions.isEmpty() -> "선택된 지역 없음 — 시/도를 누르거나 '구·시 자세히 선택'"
-            regions.size <= 4 -> regions.joinToString(", ") { it.fullName }
-            else -> {
-                val head = regions.take(4).joinToString(", ") { it.fullName }
-                "$head 외 ${regions.size - 4}곳 (총 ${regions.size}곳)"
-            }
-        }
-        syncSidoChecks()
-    }
-
-    private fun showRegionDialog() {
-        val all = RegionCatalog.all
-        val labels = all.map { it.displayName }.toTypedArray()
-        val checked = all.map { prefs.regionCodes.contains(it.lawdCd) }.toBooleanArray()
-        AlertDialog.Builder(this)
-            .setTitle("지역 선택 (중복 가능)")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("저장") { _, _ ->
-                val picked = all.filterIndexed { index, _ -> checked[index] }.map { it.lawdCd }
-                prefs.regionCodes = picked
-                updateRegionSummary()
-            }
-            .setNeutralButton("전체 해제") { _, _ ->
-                prefs.regionCodes = emptyList()
-                updateRegionSummary()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    // ── v1.4: 자동 스캔 간격 (일 단위) ───────────────────────────────
-
-    /** 저장된 일 수에 맞춰 칩을 다시 고른다 (다이얼로그 취소·마이그레이션 후) */
-    private fun syncIntervalChips() {
-        val previous = suppressWrites
-        suppressWrites = true
-        when (prefs.intervalDays) {
-            0 -> intervalGroup.check(R.id.intOff)
-            1 -> intervalGroup.check(R.id.int1d)
-            7 -> intervalGroup.check(R.id.int7d)
-            else -> intervalGroup.check(R.id.intManual)
-        }
-        suppressWrites = previous
-    }
-
-    private fun updateIntervalHint() {
-        val days = prefs.intervalDays
-        val base = ScanInterval.detailLabel(days)
-        val migrated = prefs.lastIntervalMigration
-        intervalHint.text = if (migrated != null && migrated > 0) {
-            "$base · 이전 ${migrated}분 간격을 하루로 바꿨습니다"
-        } else {
-            base
-        }
-    }
-
-    /** 간격 저장 → 칩·안내줄 갱신 → 돌고 있는 스캔의 다음 시각을 새 간격으로 */
-    private fun applyIntervalDays(days: Int) {
-        val value = ScanInterval.coerce(days)
-        prefs.intervalDays = value
-        val previous = suppressWrites
-        suppressWrites = true
-        when (value) {
-            0 -> intervalGroup.check(R.id.intOff)
-            1 -> intervalGroup.check(R.id.int1d)
-            7 -> intervalGroup.check(R.id.int7d)
-            else -> intervalGroup.check(R.id.intManual)
-        }
-        suppressWrites = previous
-        updateIntervalHint()
-        DealMonitorService.rescheduleInterval(this)
-        refreshRunningState()
-        Toast.makeText(this, ScanInterval.detailLabel(value), Toast.LENGTH_SHORT).show()
-    }
-
-    /** 「수동입력」 — 1~365일을 직접 입력받아 저장한다. 빈칸·0·음수·초과는 거부 */
-    private fun showManualIntervalDialog() {
-        val current = prefs.intervalDays
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "일 수 (1~365) — 예: 3"
-            setText(if (current > 0) current.toString() else "")
-            setSelectAllOnFocus(true)
-            textSize = 18f
-        }
-        val density = resources.displayMetrics.density
-        val container = android.widget.FrameLayout(this).apply {
-            setPadding((24 * density).toInt(), (8 * density).toInt(), (24 * density).toInt(), 0)
-            addView(
-                input,
-                android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("자동 스캔 간격 직접 입력")
-            .setMessage("며칠마다 매물을 찾을지 1~365 사이로 입력하세요. (예: 3일, 14일, 30일)")
-            .setView(container)
-            .setPositiveButton("저장", null)
-            .setNegativeButton("취소") { _, _ -> syncIntervalChips() }
-            .create()
-        dialog.setOnCancelListener { syncIntervalChips() }
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val days = ScanInterval.parseDays(input.text.toString())
-                if (days == null) {
-                    input.error = "1~365 사이 숫자를 입력하세요"
-                    Toast.makeText(this, "1~365 사이 숫자만 저장할 수 있습니다", Toast.LENGTH_SHORT).show()
-                } else {
-                    applyIntervalDays(days)
-                    dialog.dismiss()
-                }
-            }
-            input.requestFocus()
-        }
-        dialog.show()
-    }
-
-    private fun updatePeriodHint() {
-        val window = TradeWindow.of(LocalDate.now(), prefs.period)
-        periodHint.text = "${window.label()} 실거래가와 비교"
     }
 
     /**
@@ -530,7 +308,9 @@ class MainActivity : AppCompatActivity() {
         }
         val regions = RegionCatalog.resolve(prefs.regionCodes)
         if (regions.isEmpty()) {
-            Toast.makeText(this, "지역을 먼저 선택하세요 (검색 조건)", Toast.LENGTH_SHORT).show()
+            // v1.17 — 지역 선택이 ⚙ → 🔎 검색 조건 화면으로 옮겨졌다
+            Toast.makeText(this, "지역이 없습니다 — ⚙ → 🔎 검색 조건에서 지역을 선택하세요", Toast.LENGTH_LONG).show()
+            openSettingsPanel(SettingsActivity.PANEL_CONDITIONS)
             return
         }
         val askingWon = (askingManWon ?: 0L) * 10_000L

@@ -7,7 +7,7 @@
 
 ---
 
-# Balni 부동산 급매 (balni-apt-deal) v1.16
+# Balni 부동산 급매 (balni-apt-deal) v1.17
 
 아파트 **실거래가 대비 급매**를 찾아 알려 주는 **폰 단독** 안드로이드 앱입니다. (v1.16 부터 안경 연결·음성 제어 기능은 제거했습니다.)
 폰 앱이 국토교통부 실거래가 Open API로 기준가를 만들고, 네이버·카카오 공식 검색 API(블로그 + 카카오 웹 문서)로
@@ -18,18 +18,20 @@
 
 ## 예상화면
 
-| 폰 앱 — 새 메인 (v1.16) | ⚙ 를 누르면 뜨는 드롭다운 팝업 (v1.16) |
+| 폰 앱 — 새 메인 (v1.17) | 설정 드롭다운 4줄 · 검색 조건 화면 (v1.17) |
 | --- | --- |
-| ![폰 화면](screenshots/preview_phone_v1.png) | ![⚙ 드롭다운 팝업](screenshots/preview_phone_v1_16_settings.png) |
+| ![폰 화면](screenshots/preview_phone_v1.png) | ![설정 드롭다운 · 검색 조건](screenshots/preview_phone_v1_17_settings.png) |
 
-- **v1.16 폰 메인 화면** — ① `매물 찾기 시작/종료` + `지금 한 번 스캔` + 마지막 스캔 줄, ② 검색 조건(기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격), ③ **`고급 검색 · 매물 직접 비교`**(`실거래 급락도 함께 보기` 스위치 · 단지명/전용면적/매물 호가 입력 · `실거래가와 비교` · `테스트 알림`), ④ **급매 후보 카드(맨 위에 시·구·동 위치 배지)** + 빈 상태 안내. 우측 상단 **⚙** 버튼
-- **⚙ 를 누르면** 별도 화면이 아니라 그 바로 아래에 **둥근 흰색 드롭다운 팝업 3줄** — **🔑 API 입력** / **🔄 펌업 (업데이트)** / **☕ 후원하기**. 각 줄을 누르면 그 화면이 바로 열립니다.
+- **v1.17 폰 메인 화면** — ① `매물 찾기 시작/종료` + `지금 한 번 스캔` + 마지막 스캔 줄 + **현재 검색 조건 1줄 요약**(`조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`), ② **`고급 검색 · 매물 직접 비교`**(`실거래 급락도 함께 보기` 스위치 · 단지명/전용면적/매물 호가 입력 · `실거래가와 비교` · `테스트 알림`), ③ **급매 후보 카드(맨 위에 시·구·동 위치 배지)** + 빈 상태 안내. 우측 상단 **⚙** 버튼. 검색 조건 카드는 메인에서 빠져 스크롤이 짧아졌습니다.
+- **⚙ 를 누르면** 그 바로 아래에 **둥근 흰색 드롭다운 팝업 4줄** — **🔎 검색 조건** / **🔑 API 입력** / **🔄 펌업 (업데이트)** / **☕ 후원하기**. 각 줄을 누르면 그 화면이 바로 열립니다.
+  - 🔎 검색 조건: 실거래가 비교 기간(6/9/12개월) · 지역(서울/인천/경기 + `구·시 자세히 선택`) · 평형/면적 · 급매 기준 % · 자동 스캔 간격(하루/일주일/수동입력/끄기). 바꾸고 뒤로가기로 돌아오면 메인의 1줄 요약이 바로 바뀌고, 간격을 바꿨으면 스캔 주기(`rescheduleInterval`)도 다시 맞춥니다
   - 🔑 API 입력: data.go.kr 서비스키(필수) · 네이버 Client ID/Secret(선택) · 카카오 REST API 키(무료) + `키 저장` + 저장 상태
-  - 🔄 펌업 (앱 업데이트): 현재 `v1.16 (versionCode 17)` · 최신 버전 확인 · `앱 펌업` · sha256 안내
+  - 🔄 펌업 (앱 업데이트): 현재 `v1.17 (versionCode 18)` · 최신 버전 확인 · `앱 펌업` · sha256 안내
   - ☕ 후원하기: 카카오페이 후원 QR 열기 + 법적 고지·출처 안내
-- v1.15 까지의 화면(안경 연결 · 안경 음성 제어 · 안경 자동 펌업 · v1.15 안내 카드)은 아래 「버전별 변경」과 `screenshots/preview_phone_v1_15.png` 에 남아 있습니다. v1.16 은 **폰 단독 앱**이라 안경 관련 카드·버튼이 없습니다.
+- v1.15 까지의 화면(안경 연결 · 안경 음성 제어 · 안경 자동 펌업 · v1.15 안내 카드)은 아래 「버전별 변경」과 `screenshots/preview_phone_v1_15.png` 에, v1.16 화면은 `screenshots/preview_phone_v1_16_main.png` · `screenshots/preview_phone_v1_16_settings.png` 에 남아 있습니다. v1.16 은 **폰 단독 앱**이라 안경 관련 카드·버튼이 없습니다.
 - 이미지는 `tools/render_preview.py` 가 그렸습니다.
-- v1.16 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_16_main.png` · `downloads/balni-apt-deal/preview_phone_v1_16_settings.png` (저장소에는 `screenshots/preview_phone_v1_16_main.png`, `screenshots/preview_phone_v1_16_settings.png` 와 `screenshots/preview_phone_v1.png`(메인 사본) 로 반영)
+- v1.17 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_17_main.png` · `downloads/balni-apt-deal/preview_phone_v1_17_settings.png` (저장소에는 `screenshots/preview_phone_v1_17_main.png`, `screenshots/preview_phone_v1_17_settings.png` 와 `screenshots/preview_phone_v1.png`(메인 사본) 로 반영) — 설정 미리보기는 왼쪽 ⚙ 드롭다운 4줄, 오른쪽 🔎 검색 조건 화면
+- v1.16 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_16_main.png` · `downloads/balni-apt-deal/preview_phone_v1_16_settings.png` (저장소에는 `screenshots/preview_phone_v1_16_main.png`, `screenshots/preview_phone_v1_16_settings.png` 로 반영)
 - v1.15 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_15.png` (저장소에는 `screenshots/preview_phone_v1_15.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원`(16.3% 낮음) 카드 + `v1.15 시간 경과 후 꺼짐(비정상종료) 수정` 안내 카드
 - v1.14 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_14.png` (저장소에는 `screenshots/preview_phone_v1_14.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원`(16.3% 낮음) 카드 + `v1.14 시장 동향·6억대 가격대 글 차단` 안내 카드(시장 동향 글·동향/시황 표현·6억대·6억 초중반·6~7억 제외, 확정 호가 유지, 캐시 형식 8)
 - v1.13 미리보기 원본: `downloads/balni-apt-deal/preview_phone_v1_13.png` (저장소에는 `screenshots/preview_phone_v1_13.png` 와 `screenshots/preview_phone_v1.png` 로 반영) — `인천 검단구 당하동` `호반써밋1차` `34A` `7억 2,000만원` 카드 + `당근부동산 · 출처 글 2026.12.16 작성` 출처줄
@@ -65,14 +67,24 @@
              (스캔 중에만 잠깐 dataSync), `Service.onTimeout` 안전 정리 + 다음 스캔 재예약, FGS 시작 예외 방어, 크래시 요약 기록
       → v1.16: **폰 단독 앱 · 심플해진 메인 · ⚙ 드롭다운 3메뉴** — 안경 연결·음성 제어·안경 펌업 삭제,
              고급 검색·매물 직접 비교는 메인으로, ⚙ → 둥근 흰색 드롭다운(🔑 API 입력 · 🔄 펌업 · ☕ 후원하기) → 각 화면
+      → v1.17: **검색 조건도 ⚙ 설정 안으로** — 메인의 검색 조건 카드(기간·지역·평형/면적·급매 기준 %·자동 스캔 간격)를
+             ⚙ → 🔎 검색 조건(SettingsActivity PANEL_CONDITIONS)으로 옮기고, 메인에는 현재 조건 1줄 요약만.
+             ⚙ 드롭다운 4줄(🔎 검색 조건 · 🔑 API 입력 · 🔄 펌업 · ☕ 후원하기), 뒤로가기로 돌아오면 onResume 이 요약 재표시 + rescheduleInterval 재동기화
 ```
 
 ### 폰 앱 (com.balni.aptdeal.phone)
-- **v1.16 — 폰 단독 앱 · 심플해진 메인 화면** (아래 v1.1~v1.15 상세 중 안경 연결·음성·안경 펌업 부분은 v1.15 까지의 기록입니다)
+- **v1.17 — 검색 조건도 ⚙ 설정 안으로**
+  - **메인 화면**은 ① **매물 찾기 시작/종료** (+ `지금 한 번 스캔` · 마지막 스캔 줄) + **현재 검색 조건 1줄 요약** ② **고급 검색 · 매물 직접 비교** ③ **급매 후보** 세 카드만 남았습니다. 검색 조건 카드(기간·지역·평형/면적·급매 기준 %·자동 스캔 간격)는 메인에서 빠졌습니다.
+  - **조건 1줄 요약** — 상태 카드 맨 아래 `conditionSummary` 한 줄: `조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격` (기간 · 시도/총 몇 곳 · 평형 · 급매 기준 % · 자동 스캔 간격, 시도는 서울→인천→경기 순, 지역이 없으면 `지역 없음`). 문구는 shared 순수 함수 `ConditionSummary.line(...)` 가 만듭니다.
+  - **⚙ 드롭다운 팝업 4줄** — **🔎 검색 조건** / **🔑 API 입력** / **🔄 펌업 (업데이트)** / **☕ 후원하기**
+  - **🔎 검색 조건** (`SettingsActivity` `PANEL_CONDITIONS` — `activity_settings.xml` `panelConditions`): 실거래가 비교 기간(6개월/9개월/1년) · 지역(서울/인천/경기 칩 + `구·시 자세히 선택`) · 평형/면적(전체/20평대/30평대/40평+) · 급매 기준 %(3/5/7/10%) · 자동 스캔 간격(하루/일주일/수동입력 1~365일/끄기). 바꾼 값은 바로 `SharedPreferences` 에 저장됩니다.
+  - **돌아오면 재동기화** — 검색 조건 화면에서 뒤로가기로 메인에 돌아오면 `MainActivity.onResume` 이 조건 1줄 요약을 다시 그리고, `Prefs.lastScheduledIntervalDays` 와 `intervalDays` 가 다르면 `DealMonitorService.rescheduleInterval(this)` 로 다음 스캔 예약을 새 간격에 맞춘 뒤 반영값을 저장합니다(앱을 다시 열어도 이어짐).
+  - 「매물 직접 비교」에서 지역이 비어 있으면 `⚙ → 🔎 검색 조건` 안내와 함께 검색 조건 화면을 엽니다.
+- **v1.16 — 폰 단독 앱 · 심플해진 메인 화면** (지난 버전 · 아래 v1.1~v1.15 상세 중 안경 연결·음성·안경 펌업 부분은 v1.15 까지의 기록입니다)
   - 첫 화면은 ① **매물 찾기 시작/종료** (+ `지금 한 번 스캔`) ② **검색 조건** ③ **고급 검색 · 매물 직접 비교** ④ **급매 후보** 순서입니다. 우측 상단에 **⚙** 버튼.
   - **⚙ 를 누르면** 메인 상단 우측 ⚙ 바로 아래에 **둥근 흰색 드롭다운 `PopupWindow`** 3줄이 뜹니다 — **🔑 API 입력** / **🔄 펌업 (업데이트)** / **☕ 후원하기**. 각 줄을 누르면 `SettingsActivity` 가 해당 화면 하나만 열고, 뒤로가기로 메인에 돌아옵니다.
   - **🔑 API 입력** — data.go.kr 서비스키(필수) · 네이버 Client ID/Secret(선택) · 카카오 REST API 키(선택·무료) + `키 저장` + 상태. 키는 이 휴대폰 `SharedPreferences` 에만 저장
-  - **🔄 펌업 (앱 업데이트)** — 현재 `v1.16 (versionCode 17)` · `최신 버전 확인 · 앱 펌업` · sha256.txt 와 APK 해시가 같을 때만 설치
+  - **🔄 펌업 (앱 업데이트)** — 현재 `v1.16 (versionCode 17)` · `최신 버전 확인 · 앱 펌업` · sha256.txt 와 APK 해시가 같을 때만 설치 (v1.17 에서는 `v1.17 (versionCode 18)`)
   - **☕ 후원하기** — `카카오페이 후원 QR 열기` + 법적 고지·출처 안내
   - **고급 검색 · 매물 직접 비교** — `실거래 급락도 함께 보기 (고급 · 기본 꺼짐)` 스위치 · 단지명/전용면적(㎡)/매물 호가(만원) 입력 + `실거래가와 비교` · `테스트 알림`(폰 결과 목록에 가상 급매 카드 1장)
   - 안경 연결·안경 음성 제어·안경 자동 펌업·「안경으로 보내기」·블루투스/마이크 권한은 삭제되었습니다. 상태줄은 `매물 찾기 꺼짐` / `매물 찾는 중 · 1일 간격`.
@@ -87,7 +99,8 @@
     - `매물 찾기 종료`: 예약된 스캔 작업을 취소합니다. 안경 연결이 켜져 있으면 연결은 그대로 유지됩니다.
     - 안경 연결(connectedDevice 포그라운드)이나 진행 중인 작업이 없으면 전경 알림을 내리고 서비스가 종료됩니다.
   - 상태줄: `안경 미연결` / `안경 연결 대기 중` / `안경 연결됨 (1대)` + `매물 찾는 중 · 1일 간격`·`매물 찾는 중 · 7일 간격`·`매물 찾는 중 · N일 간격` 또는 `매물 찾기 꺼짐`
-- **조건 설정**
+- **조건 설정 (v1.17 부터 ⚙ → 🔎 검색 조건 화면)**
+  - 메인 상단에는 현재 설정 1줄 요약(`조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`)만 보이고, 아래 다섯 가지는 `⚙ → 🔎 검색 조건` 에서 바꿉니다.
   - 실거래가 비교 기간: **6개월 / 9개월 / 1년** (이번 달 포함, 예: 2026-12 기준 6개월 = 2026.07~2026.12)
   - 지역: **서울(25개 구) / 인천(11개 구·군) / 경기(42개 시·구)** — 시도 칩으로 한 번에 고르거나 `구·시 자세히 선택`에서 중복 선택
     - 인천은 **2026-07-01 행정체제 개편**을 반영했습니다: 중구+동구 → **제물포구(28125)**, 중구 섬 → **영종구(28155)**, 서구 → **서해구(28275) + 검단구(28290)**.
@@ -186,7 +199,7 @@
 ## 설치
 
 1. 폰에 `balni-apt-deal-phone-debug.apk` 설치 → 알림 권한 허용
-2. 폰 우측 상단 `⚙` → **🔑 API 입력** 에서 API 키 저장 → 조건 선택 → `매물 찾기 시작`
+2. 폰 우측 상단 `⚙` → **🔎 검색 조건** 에서 조건 선택 · **🔑 API 입력** 에서 API 키 저장 → `매물 찾기 시작`
 3. 새 버전은 `⚙` → **🔄 펌업 (업데이트)** → `최신 버전 확인 · 앱 펌업` 으로 내려받아 설치합니다.
 
 > v1.15 까지의 안경 앱(`balni-apt-deal-glasses-debug.apk`)과 블루투스 페어링·안경 펌업·음성 명령은 v1.16 에서 삭제되었습니다.
@@ -236,7 +249,7 @@ export ANDROID_HOME=/path/to/android-sdk
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ./gradlew :shared:testDebugUnitTest :phone:testDebugUnitTest :glasses:testDebugUnitTest   # 단위·통합 테스트
-./gradlew :phone:assembleRelease                               # v1.16 릴리스는 폰 APK 하나 (release, debug 키로 서명)
+./gradlew :phone:assembleRelease                               # v1.17 릴리스는 폰 APK 하나 (release, debug 키로 서명)
 
 # 결과
 phone/build/outputs/apk/release/phone-release.apk      → balni-apt-deal-phone-debug.apk
@@ -249,14 +262,16 @@ phone/build/outputs/apk/release/phone-release.apk      → balni-apt-deal-phone-
 ./gradlew :shared:testDebugUnitTest --tests '*PreviewExportTest*'   # HUD 좌표 JSON 내보내기
 python3 tools/render_preview.py                                     # 미리보기 이미지 렌더
 ```
-→ `downloads/balni-apt-deal/preview_phone_v1_16_main.png`, `downloads/balni-apt-deal/preview_phone_v1_16_settings.png`, 그 밖의 이전 버전 미리보기
-(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_16_main.png` 의 사본, `screenshots/preview_phone_v1_16_settings.png` 는 ⚙ 드롭다운 팝업 사본)
+→ `downloads/balni-apt-deal/preview_phone_v1_17_main.png`, `downloads/balni-apt-deal/preview_phone_v1_17_settings.png`, 그 밖의 이전 버전 미리보기
+(저장소 `screenshots/preview_phone_v1.png` 는 `preview_phone_v1_17_main.png` 의 사본, `screenshots/preview_phone_v1_17_settings.png` 는 ⚙ 드롭다운 4줄 + 🔎 검색 조건 화면 사본)
 
-## 검증 상태 (v1.16)
+## 검증 상태 (v1.17)
 
-**자동 테스트로 확인한 것 (426개 전부 통과 — shared 261 · phone 146 · glasses 19)**
-- **v1.16 UI 개편 (`V116PhoneOnlyUiTest` 16)**: 블루투스·마이크·connectedDevice 권한 삭제, `DealMonitorService` `dataSync` 타입 하나 + WorkManager 승격 서비스 유지, `GlassesLink`·`VoiceController` 삭제와 호출 제거, 안경 관련 레이아웃·문구 제거, 메인 화면 구성(검색 시작/종료·검색 조건 5가지·고급 검색 `switchTradeDrops`·`inputComplex`/`inputArea`/`inputAsking`/`btnCompare`/`btnTestAlert`·급매 후보), API 키·업데이트·후원이 메인에 없음, ⚙ 드롭다운 팝업 3줄(`PopupMenuItem` 3개·`bg_popup_menu` 모서리 16dp·`PopupWindow`·`showAsDropDown(btnSettings`), 세 패널 `panelApi`/`panelUpdate`/`panelSupport` 기본 GONE + `EXTRA_PANEL` 로 하나만 표시, API 입력 화면 키 네 개·저장·상태, 펌업 화면 현재 버전·최신 확인·앱 펌업·sha256 안내, 후원하기 화면 후원 버튼·법적 고지·출처, 버전 `1.16`/`versionCode 17`, 상태줄 `매물 찾기 꺼짐`·`매물 찾는 중 · 1일 간격`, 테스트 알림은 폰 결과 목록에 카드 1장
-- **v1.16 릴리스 응답 (`V116ReleaseLiveTest`)**: `apk-latest` 가 `VERSION_CODE=17`·`VERSION_NAME=1.16` 이고 자산이 `balni-apt-deal-phone-debug.apk`·`sha256.txt` 두 개인지 확인(안경 APK 없음)
+**자동 테스트로 확인한 것 (437개 전부 통과 — shared 267 · phone 151 · glasses 19)**
+- **v1.17 검색 조건 설정 이동 (`V117SettingsConditionsUiTest` 21)**: 메인 카드 3개(매물 찾기+조건 요약 · 고급 검색 · 급매 후보)뿐, 검색 조건 입력칸 26개(`periodGroup`…`intervalHint`)가 메인 레이아웃·`MainActivity` 에서 모두 빠짐, `conditionSummary` 가 `lastScanText` 아래·고급 검색 카드 위(상단 상태 카드)에 `maxLines=1` 로, `MainActivity` 가 `ConditionSummary.line(...)` 로 요약을 그림, `onResume` 이 `loadSettings()` 뒤 `prefs.lastScheduledIntervalDays != prefs.intervalDays` 일 때 `DealMonitorService.rescheduleInterval(this)` 호출·반영값 저장, `Prefs.lastScheduledIntervalDays` 추가, ⚙ 팝업 4줄(`menuConditions`→`PANEL_CONDITIONS` 먼저 · `PopupMenuItem` 4개 · 둥근 흰색 16dp), 4패널(`panelConditions`/`panelApi`/`panelUpdate`/`panelSupport`) 기본 GONE, 검색 조건 패널에 다섯 조건 입력칸 전부 + `SettingsActivity` 저장 로직(`prefs.periodMonths`·`areaBand`·`thresholdPct`·`intervalDays`·`regionCodes`, 지역 선택·수동입력 다이얼로그), v1.15/v1.16 안전장치 유지, 버전 `1.17`/`versionCode 18`(폰·안경)
+- **v1.17 조건 요약 문구 (`ConditionSummaryTest` 6)**: `조건: 1년 · 서울/인천 25곳 · 30평대 · 5% · 1일 간격`, 시도 순서(서울→인천→경기, 한 번씩), 지역 없으면 `지역 없음`, 평형(전체·20평미만·20평대·30평대·40평+), 기준 %(3/5/7/10/5.5%), 간격(`1일 간격`·`7일 간격`·`14일 간격`·`수동 스캔`), 항상 5조각
+- **v1.17 릴리스 응답 (`V117ReleaseLiveTest`)**: `apk-latest` 가 `VERSION_CODE=18`·`VERSION_NAME=1.17` 이고 자산이 `balni-apt-deal-phone-debug.apk`·`sha256.txt` 두 개인지 확인(안경 APK 없음)
+- **v1.16 UI 개편 (`V116PhoneOnlyUiTest` → `V117SettingsConditionsUiTest` 에 통합)**: v1.16 의 폰 단독 · 심플 메인 · ⚙ 팝업 · 세 패널 검증은 v1.17 테스트가 그대로 잇습니다
 - **v1.15 포그라운드 타임아웃 수정 (`V115ForegroundTimeoutTest` 19)**: 안경 연결만 켜져 있으면 connectedDevice 타입만(dataSync 없음), 실제 스캔·업데이트 중에만 dataSync 를 잠깐, BLUETOOTH_CONNECT 권한 없으면 connectedDevice 미사용, SecurityException 후 dataSync 폴백, 매물 찾기 대기 중 포그라운드 없음(`foregroundNeeded`), `onTimeout` 후 정리·재예약 지연(19시간·10초), 수동/꺼짐 예약 없음, `ScanSchedule.nextScanDelayMs`, WorkManager 스캔 체인 7일 시뮬레이션(8회), 6시간 타임아웃이 중간에 나도 다음 스캔 일정 유지, 7일간 dataSync 점유 2분/일(<6시간 한도), 크래시 요약 문자열, `mergeAlerts`
 - **v1.14 시장 동향·가격대 필터 (`V114MarketTrendFilterTest` 8)**: 스크린샷 원문 `이지영공인중개사사무소` 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」 → 작성 중개소는 인식되지만 `Reason.HISTORY`로 탈락·호가 파싱 0건, 동향·시황 표현 20종 전부 중개소 급매 글도 탈락, 동향 표현 없는 같은 중개소 단일 매물은 통과, `6억대`·`6억원대`·`6억 5천대`·`6억 초반/중반/후반/초중반`·`6억대 초반`·`6억~7억`·`6~7억`·`6억-7억`·`6,000만원대`·`6천만원대` 파싱 0건, `6억 5,000만원`·`7.2억` 정상 파싱, `대비`·`대출` 오차단 없음, 표현별 `Reason.VAGUE_PRICE` 거부, 캐시 형식 8
 - **v1.14 스캔 시나리오 (`V114TrendScanTest` 4)**: 스크린샷 동향 글 + `6억대`·`6억 5천대`·`6억 초중반`·`6~7억` 글 + 동향+확정가 혼합 글을 섞어도 후보는 실제 단일 매물 `7억 2,000만원`·`다드림부동산`·`2026.12.16`·`인천 검단구 당하동` 1건뿐이고 안경 JSON 왕복 유지, 동향·가격대 글만 있으면 후보 0건 + `공인중개사·직거래 단일 매매 글이 없습니다` 안내, 확정 호가 `6억 5,000만원`은 정상 후보, 스크린샷 원문 호가 파싱 0건
@@ -314,7 +329,8 @@ python3 tools/render_preview.py                                     # 미리보�
 - 실제 4개월치(1,138건)로 급락 탐지 실행 → 5% 기준 후보 10건(최대 19.2% 하락) 확인
 
 **실기기 확인이 필요한 것**
-- ⚙ 드롭다운 `PopupWindow` 의 실제 그림자·둥근 모서리·위치(메인 상단 우측 ⚙ 바로 아래)와 바깥 터치 닫힘
+- ⚙ 드롭다운 4줄 `PopupWindow` 의 실제 그림자·둥근 모서리·위치와 바깥 터치 닫힘
+- 🔎 검색 조건 화면에서 조건을 바꾸고 뒤로가기로 돌아왔을 때 메인 1줄 요약·스캔 주기 반영, `구·시 자세히 선택`·`수동입력` 다이얼로그
 - 🔑 API 입력 화면에서 키 저장 후 메인 「매물 찾기 시작」·「지금 한 번 스캔」 동작
 - 🔄 펌업 화면에서 최신 버전 확인·APK 내려받기·설치 화면
 - 메인 「고급 검색 · 매물 직접 비교」 입력칸과 키보드에 가려지지 않는 스크롤

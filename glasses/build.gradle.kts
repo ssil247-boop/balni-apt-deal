@@ -11,8 +11,8 @@ android {
         applicationId = "com.balni.aptdeal.glasses"
         minSdk = 28
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.15"
+        versionCode = 18
+        versionName = "1.17"
     }
 
     buildFeatures {

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    v1.16 — 메인 우측 상단 ⚙ 버튼의 드롭다운 팝업(popup_settings_menu.xml)에서 고른
-    설정 화면 하나만 여는 창. 세 패널 중 드롭다운에서 고른 하나만 보인다.
-      ① panelApi     : 🔑 API 입력 (data.go.kr · 네이버 ID/Secret · 카카오 REST API 키 + 저장 + 상태)
-      ② panelUpdate  : 🔄 펌업 (앱 업데이트) (현재 버전 v1.16 · 최신 버전 확인 · 앱 펌업 · sha256 안내)
-      ③ panelSupport : ☕ 후원하기 (카카오페이 후원 QR 열기 + 법적 고지·출처 안내)
+    v1.17 — 메인 우측 상단 ⚙ 버튼의 드롭다운 팝업(popup_settings_menu.xml)에서 고른
+    설정 화면 하나만 여는 창. 네 패널 중 드롭다운에서 고른 하나만 보인다.
+      ① panelConditions : 🔎 검색 조건 (실거래가 비교 기간 · 지역/구·시 자세히 선택 · 평형/면적 · 급매 기준 % · 자동 스캔 간격)
+      ② panelApi        : 🔑 API 입력 (data.go.kr · 네이버 ID/Secret · 카카오 REST API 키 + 저장 + 상태)
+      ③ panelUpdate     : 🔄 펌업 (앱 업데이트) (현재 버전 v1.17 · 최신 버전 확인 · 앱 펌업 · sha256 안내)
+      ④ panelSupport    : ☕ 후원하기 (카카오페이 후원 QR 열기 + 법적 고지·출처 안내)
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -49,7 +50,247 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- ① 🔑 API 입력 -->
+        <!-- ① 🔎 검색 조건 (v1.17 — 메인 화면의 검색 조건 카드를 이곳으로 옮겼다) -->
+        <LinearLayout
+            android:id="@+id/panelConditions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/section_condition"
+                style="@style/CardTitle" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/label_period"
+                style="@style/FieldLabel" />
+
+            <RadioGroup
+                android:id="@+id/periodGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/period6"
+                    style="@style/Chip"
+                    android:text="6개월" />
+
+                <RadioButton
+                    android:id="@+id/period9"
+                    style="@style/Chip"
+                    android:text="9개월" />
+
+                <RadioButton
+                    android:id="@+id/period12"
+                    style="@style/Chip"
+                    android:text="1년" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/periodHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="2026.07 ~ 2026.12 실거래가와 비교"
+                android:textColor="@color/text_dim"
+                android:textSize="10sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/label_region"
+                style="@style/FieldLabel" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <CheckBox
+                    android:id="@+id/sidoSeoul"
+                    style="@style/Chip"
+                    android:text="서울" />
+
+                <CheckBox
+                    android:id="@+id/sidoIncheon"
+                    style="@style/Chip"
+                    android:text="인천" />
+
+                <CheckBox
+                    android:id="@+id/sidoGyeonggi"
+                    style="@style/Chip"
+                    android:text="경기" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/regionSummary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="선택된 지역 없음"
+                    android:textColor="@color/text_dim"
+                    android:textSize="10sp" />
+
+                <Button
+                    android:id="@+id/btnPickRegions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginLeft="6dp"
+                    android:background="@drawable/bg_button_outline"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="구·시 자세히 선택"
+                    android:textAllCaps="false"
+                    android:textColor="@color/primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/label_area"
+                style="@style/FieldLabel" />
+
+            <RadioGroup
+                android:id="@+id/areaGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/areaAll"
+                    style="@style/Chip"
+                    android:text="전체" />
+
+                <RadioButton
+                    android:id="@+id/area20"
+                    style="@style/Chip"
+                    android:text="20평대" />
+
+                <RadioButton
+                    android:id="@+id/area30"
+                    style="@style/Chip"
+                    android:text="30평대" />
+
+                <RadioButton
+                    android:id="@+id/area40"
+                    style="@style/Chip"
+                    android:text="40평+" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/label_threshold"
+                style="@style/FieldLabel" />
+
+            <RadioGroup
+                android:id="@+id/thresholdGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/thr3"
+                    style="@style/Chip"
+                    android:text="3%" />
+
+                <RadioButton
+                    android:id="@+id/thr5"
+                    style="@style/Chip"
+                    android:text="5%" />
+
+                <RadioButton
+                    android:id="@+id/thr7"
+                    style="@style/Chip"
+                    android:text="7%" />
+
+                <RadioButton
+                    android:id="@+id/thr10"
+                    style="@style/Chip"
+                    android:text="10%" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/label_interval"
+                style="@style/FieldLabel" />
+
+            <RadioGroup
+                android:id="@+id/intervalGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/int1d"
+                    style="@style/Chip"
+                    android:text="하루" />
+
+                <RadioButton
+                    android:id="@+id/int7d"
+                    style="@style/Chip"
+                    android:text="일주일" />
+
+                <RadioButton
+                    android:id="@+id/intManual"
+                    style="@style/Chip"
+                    android:text="수동입력" />
+
+                <RadioButton
+                    android:id="@+id/intOff"
+                    style="@style/Chip"
+                    android:text="끄기" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/intervalHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="현재 1일 간격 (24시간)"
+                android:textColor="@color/text_dim"
+                android:textSize="10sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/hint_drop_cap"
+                android:textColor="@color/text_dim"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- ② 🔑 API 입력 -->
         <LinearLayout
             android:id="@+id/panelApi"
             android:layout_width="match_parent"
@@ -190,7 +431,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- ② 🔄 펌업 (앱 업데이트) -->
+        <!-- ③ 🔄 펌업 (앱 업데이트) -->
         <LinearLayout
             android:id="@+id/panelUpdate"
             android:layout_width="match_parent"
@@ -246,7 +487,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- ③ ☕ 후원하기 -->
+        <!-- ④ ☕ 후원하기 -->
         <LinearLayout
             android:id="@+id/panelSupport"
             android:layout_width="match_parent"
