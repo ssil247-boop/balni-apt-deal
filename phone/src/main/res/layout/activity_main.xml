@@ -1,35 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    v1.16 — 심플해진 메인 화면.
+      ① 매물 찾기 시작/종료(+ 지금 한 번 스캔)
+      ② 검색 조건(콤팩트)
+      ③ 고급 검색 · 매물 직접 비교 (실거래 급락 스위치 + 단지명·면적·호가 비교 + 테스트 알림)
+      ④ 급매 후보 결과
+    API 키 입력 · 펌업(업데이트) · 후원은 우측 상단 ⚙ 버튼을 누르면 뜨는
+    둥근 흰색 드롭다운 팝업(popup_settings_menu.xml)에서 고른다.
+-->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
     android:fillViewport="true"
-    android:paddingBottom="28dp">
+    android:paddingBottom="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingLeft="16dp"
-        android:paddingTop="18dp"
+        android:paddingTop="14dp"
         android:paddingRight="16dp">
 
-        <!-- 브랜드 -->
-        <TextView
-            android:layout_width="wrap_content"
+        <!-- 상단 헤더: Balni 부동산 급매 + 우측 상단 ⚙ 설정 아이콘 버튼 -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="@color/text"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/app_subtitle"
-            android:textColor="@color/text_dim"
-            android:textSize="12sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="@color/text"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="@string/app_subtitle"
+                    android:textColor="@color/text_dim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnSettings"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="@string/desc_open_settings"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_settings" />
+        </LinearLayout>
 
         <!-- 새 버전 배너 (새 버전이 있을 때만 보인다) -->
         <TextView
@@ -39,20 +72,20 @@
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_update_banner"
             android:paddingLeft="12dp"
-            android:paddingTop="9dp"
+            android:paddingTop="8dp"
             android:paddingRight="12dp"
-            android:paddingBottom="9dp"
+            android:paddingBottom="8dp"
             android:text="새 버전 있음 · 지금 업데이트"
             android:textColor="@color/primary_dark"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <!-- 시작/종료 카드 -->
+        <!-- ① 매물 찾기 시작 / 종료 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/bg_card"
             android:orientation="vertical"
             android:padding="14dp">
@@ -75,46 +108,33 @@
                     android:layout_height="wrap_content"
                     android:layout_marginLeft="8dp"
                     android:layout_weight="1"
-                    android:text="안경 미연결 · 매물 찾기 꺼짐"
+                    android:text="매물 찾기 꺼짐"
                     android:textColor="@color/text"
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <LinearLayout
+            <Button
+                android:id="@+id/btnToggleScan"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
                 android:layout_marginTop="10dp"
-                android:orientation="horizontal">
+                android:background="@drawable/bg_button_primary"
+                android:text="@string/btn_start"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnGlassesToggle"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_button_primary"
-                    android:paddingLeft="4dp"
-                    android:paddingRight="4dp"
-                    android:text="@string/btn_glasses_connect"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnToggleScan"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_marginLeft="8dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_button_primary"
-                    android:paddingLeft="4dp"
-                    android:paddingRight="4dp"
-                    android:text="@string/btn_start"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <Button
+                android:id="@+id/btnScanNow"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_outline"
+                android:text="@string/btn_scan_now"
+                android:textAllCaps="false"
+                android:textColor="@color/primary"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/lastScanText"
@@ -124,45 +144,9 @@
                 android:text="마지막 스캔: 없음"
                 android:textColor="@color/text_dim"
                 android:textSize="12sp" />
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="12dp"
-                android:background="@color/divider" />
-
-            <!-- v1.2: 안경 음성 제어 -->
-            <Switch
-                android:id="@+id/switchVoice"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/label_voice"
-                android:textColor="@color/text"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/voiceHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/hint_voice"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <Button
-                android:id="@+id/btnVoiceCommand"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_button_outline"
-                android:text="@string/btn_voice_command"
-                android:textAllCaps="false"
-                android:textColor="@color/primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 조건 설정 -->
+        <!-- ② 검색 조건 (콤팩트) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -180,7 +164,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/label_period"
                 style="@style/FieldLabel" />
 
@@ -188,7 +172,7 @@
                 android:id="@+id/periodGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <RadioButton
@@ -211,22 +195,22 @@
                 android:id="@+id/periodHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:text="2026.07 ~ 2026.12 실거래가와 비교"
                 android:textColor="@color/text_dim"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/label_region"
                 style="@style/FieldLabel" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <CheckBox
@@ -245,30 +229,42 @@
                     android:text="경기" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/regionSummary"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="선택된 지역 없음"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/btnPickRegions"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_button_outline"
-                android:text="구·시 자세히 선택"
-                android:textAllCaps="false"
-                android:textColor="@color/primary"
-                android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/regionSummary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="선택된 지역 없음"
+                    android:textColor="@color/text_dim"
+                    android:textSize="10sp" />
+
+                <Button
+                    android:id="@+id/btnPickRegions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginLeft="6dp"
+                    android:background="@drawable/bg_button_outline"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="구·시 자세히 선택"
+                    android:textAllCaps="false"
+                    android:textColor="@color/primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/label_area"
                 style="@style/FieldLabel" />
 
@@ -276,7 +272,7 @@
                 android:id="@+id/areaGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <RadioButton
@@ -303,7 +299,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/label_threshold"
                 style="@style/FieldLabel" />
 
@@ -311,7 +307,7 @@
                 android:id="@+id/thresholdGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <RadioButton
@@ -336,18 +332,9 @@
             </RadioGroup>
 
             <TextView
-                android:id="@+id/thresholdHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="@string/hint_drop_cap"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/label_interval"
                 style="@style/FieldLabel" />
 
@@ -355,7 +342,7 @@
                 android:id="@+id/intervalGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <RadioButton
@@ -383,13 +370,13 @@
                 android:id="@+id/intervalHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:text="현재 1일 간격 (24시간)"
                 android:textColor="@color/text_dim"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
         </LinearLayout>
 
-        <!-- API 키 -->
+        <!-- ③ 고급 검색 · 매물 직접 비교 (메인으로 복귀) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -401,137 +388,14 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/section_api"
+                android:text="@string/section_advanced"
                 style="@style/CardTitle" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="입력한 키는 이 휴대폰 SharedPreferences 에만 저장되고 앱·저장소에는 넣지 않습니다."
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/hint_keys_optional"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/label_data_key"
-                style="@style/FieldLabel" />
-
-            <EditText
-                android:id="@+id/inputDataKey"
-                style="@style/Input"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="4dp"
-                android:hint="공공데이터포털 일반 인증키"
-                android:importantForAutofill="no"
-                android:inputType="text"
-                android:maxLines="1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/label_naver_id"
-                style="@style/FieldLabel" />
-
-            <EditText
-                android:id="@+id/inputNaverId"
-                style="@style/Input"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="4dp"
-                android:hint="X-Naver-Client-Id"
-                android:importantForAutofill="no"
-                android:inputType="text"
-                android:maxLines="1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/label_naver_secret"
-                style="@style/FieldLabel" />
-
-            <EditText
-                android:id="@+id/inputNaverSecret"
-                style="@style/Input"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="4dp"
-                android:hint="X-Naver-Client-Secret"
-                android:importantForAutofill="no"
-                android:inputType="textPassword"
-                android:maxLines="1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/label_kakao_key"
-                style="@style/FieldLabel" />
-
-            <EditText
-                android:id="@+id/inputKakaoKey"
-                style="@style/Input"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="4dp"
-                android:hint="Kakao REST API Key (v2/search/blog)"
-                android:importantForAutofill="no"
-                android:inputType="textPassword"
-                android:maxLines="1" />
-
-            <Button
-                android:id="@+id/btnSaveKeys"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_button_primary"
-                android:text="@string/btn_save_keys"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/keyStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="실거래가 키 없음 · 네이버 없음 · 카카오 없음"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <!-- v1.9 — 급매물은 블로그·웹 게시글(호가)에서만 찾는다 -->
-            <TextView
-                android:id="@+id/quoteKeyHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_update_banner"
-                android:paddingLeft="10dp"
-                android:paddingTop="8dp"
-                android:paddingRight="10dp"
-                android:paddingBottom="8dp"
-                android:text="@string/hint_quote_key_required"
-                android:textColor="@color/primary_dark"
-                android:textSize="11sp" />
 
             <Switch
                 android:id="@+id/switchTradeDrops"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="6dp"
                 android:text="@string/label_trade_drops"
                 android:textColor="@color/text"
                 android:textSize="13sp" />
@@ -541,102 +405,93 @@
                 android:layout_height="wrap_content"
                 android:text="@string/hint_trade_drops"
                 android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-        </LinearLayout>
+                android:textSize="10sp" />
 
-        <!-- 매물 직접 비교 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="14dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="10dp"
+                android:background="@color/divider" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:text="@string/section_manual"
-                style="@style/CardTitle" />
+                android:textColor="@color/text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <EditText
                 android:id="@+id/inputComplex"
                 style="@style/Input"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="10dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="6dp"
                 android:hint="@string/label_complex_name"
                 android:importantForAutofill="no"
                 android:inputType="text"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:textSize="13sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal">
 
                 <EditText
                     android:id="@+id/inputArea"
                     style="@style/Input"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="42dp"
                     android:layout_weight="1"
                     android:hint="@string/label_exclu_area"
                     android:importantForAutofill="no"
                     android:inputType="numberDecimal"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textSize="13sp" />
 
                 <EditText
                     android:id="@+id/inputAsking"
                     style="@style/Input"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
-                    android:layout_marginLeft="8dp"
+                    android:layout_height="42dp"
+                    android:layout_marginLeft="6dp"
                     android:layout_weight="1.2"
                     android:hint="@string/label_asking_price"
                     android:importantForAutofill="no"
                     android:inputType="number"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <Button
                 android:id="@+id/btnCompare"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
                 android:background="@drawable/bg_button_primary"
                 android:text="@string/btn_compare"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnTestAlert"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_outline"
+                android:minHeight="0dp"
+                android:text="@string/btn_test_alert_short"
+                android:textAllCaps="false"
+                android:textColor="@color/primary"
+                android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- 테스트 알림 -->
-        <Button
-            android:id="@+id/btnTestAlert"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_button_outline"
-            android:text="@string/btn_test_alert"
-            android:textAllCaps="false"
-            android:textColor="@color/primary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnScanNow"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_button_outline"
-            android:text="@string/btn_scan_now"
-            android:textAllCaps="false"
-            android:textColor="@color/primary"
-            android:textSize="14sp" />
-
-        <!-- 결과 -->
+        <!-- ④ 결과값: 급매 후보 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -666,108 +521,5 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </LinearLayout>
-
-        <!-- 앱 정보 · 후원 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/section_about"
-                style="@style/CardTitle" />
-
-            <Button
-                android:id="@+id/btnSupport"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_button_primary"
-                android:text="@string/btn_support"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
-
-            <!-- v1.2: 업데이트 · 안경 펌업 -->
-            <TextView
-                android:id="@+id/updateStatusText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="업데이트 확인 전"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <Button
-                android:id="@+id/btnCheckUpdate"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_button_outline"
-                android:text="@string/btn_check_update"
-                android:textAllCaps="false"
-                android:textColor="@color/primary"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/btnPushGlasses"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_button_outline"
-                android:text="@string/btn_push_glasses"
-                android:textAllCaps="false"
-                android:textColor="@color/primary"
-                android:textSize="14sp" />
-
-            <CheckBox
-                android:id="@+id/switchAutoPush"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:checked="true"
-                android:text="@string/label_auto_push"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. APK 는 폰 안에만 저장됩니다."
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/notice_legal"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="데이터 출처: 국토교통부 실거래가 공개시스템 Open API · 네이버 검색 Open API · 카카오/다음 검색 API · 안경 연결 구조는 Rokid-Maps / Rokid-Relay 아키텍처를 참고했습니다."
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/versionText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="v1.3 (versionCode 4) · 개인 개발·테스트용 빌드"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-        </LinearLayout>
-
     </LinearLayout>
 </ScrollView>

@@ -28,19 +28,33 @@
         <item name="android:textColorHint">#FF9CA3AF</item>
     </style>
 
-    <!-- 기간·지역·평형 선택용 칩 -->
+    <!-- 기간·지역·평형 선택용 칩 (v1.16: 세로 높이를 콤팩트하게 36dp → 32dp) -->
     <style name="Chip">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_height">32dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_marginRight">6dp</item>
         <item name="android:background">@drawable/chip_selector</item>
         <item name="android:button">@null</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">@color/chip_text</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:paddingLeft">4dp</item>
         <item name="android:paddingRight">4dp</item>
+    </style>
+
+    <!-- v1.16: ⚙ 버튼 드롭다운 팝업 메뉴의 한 줄 (아이콘 이모지 + 글자, 높이 50dp) -->
+    <style name="PopupMenuItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">50dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">20dp</item>
+        <item name="android:paddingRight">20dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 
     <style name="CardBody">

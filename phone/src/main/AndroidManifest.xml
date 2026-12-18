@@ -2,30 +2,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 공식 API(국토교통부·네이버) 호출 + GitHub 릴리스 확인 -->
+    <!-- 공식 API(국토교통부·네이버·카카오) 호출 + GitHub 릴리스 확인 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- 안경과 블루투스 SPP 연결 -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!--
+        v1.16 — 폰 단독 앱: 안경 연결(블루투스) · 음성 검색을 삭제해
+        BLUETOOTH* · RECORD_AUDIO · MODIFY_AUDIO_SETTINGS · FOREGROUND_SERVICE_CONNECTED_DEVICE 권한을 뺐다.
+    -->
 
     <!-- 백그라운드 주기 스캔 (v1.15: 예약은 WorkManager, 실제 스캔 중에만 dataSync) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- v1.15: 안경 연결(블루투스 SPP 서버)은 시간 제한 없는 connectedDevice 타입으로 -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- v1.2: 폰 앱 자체 업데이트 설치 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
-    <!-- v1.2: 안경 음성 명령 듣기 (블루투스 SCO 마이크 / 폰 마이크) -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
         android:name=".AptDealApp"
@@ -35,6 +28,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BalniAptDeal">
 
+        <!-- v1.16 — 심플해진 메인 화면 (검색 시작/종료 · 검색 조건 · 결과값) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -46,15 +40,22 @@
             </intent-filter>
         </activity>
 
+        <!-- v1.16 — ⚙ 버튼 드롭다운 팝업에서 고른 설정 화면(🔑 API 입력 · 🔄 펌업 · ☕ 후원하기) -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/title_settings"
+            android:parentActivityName=".MainActivity" />
+
         <!--
-            v1.15 — foregroundServiceType:
-              · connectedDevice : 안경 연결(블루투스 SPP 서버). 시간 제한 없음. BLUETOOTH_CONNECT 필요.
-              · dataSync        : 실제 스캔·업데이트 중에만 잠깐 (Android 15+ 24시간 중 6시간 한도)
+            v1.16 — 폰 단독 앱: 안경 연결(connectedDevice)을 삭제해 포그라운드 타입은 dataSync 하나만 남긴다.
+              · dataSync : 「지금 한 번 스캔」 같은 실제 스캔 작업 중에만 잠깐 (Android 15+ 24시간 중 6시간 한도)
+              · 주기 스캔은 WorkManager 가 예약하고 대기 중에는 포그라운드를 잡지 않는다.
         -->
         <service
             android:name=".DealMonitorService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|dataSync" />
+            android:foregroundServiceType="dataSync" />
 
         <!--
             v1.15 — WorkManager 가 스캔 작업 중 잠깐 포그라운드로 승격할 때 쓰는 서비스.

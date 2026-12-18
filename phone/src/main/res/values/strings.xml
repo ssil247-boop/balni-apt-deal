@@ -1,23 +1,35 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Balni 부동산 급매</string>
-    <string name="app_subtitle">실거래가 대비 급매 감시 · 로키드 안경 HUD 알림</string>
+    <string name="app_subtitle">실거래가 대비 급매 감시</string>
 
+    <string name="title_settings">설정</string>
+    <string name="desc_open_settings">설정 열기</string>
+
+    <!-- v1.16: ⚙ 버튼 드롭다운 팝업 메뉴 3줄 + 각 화면 제목 -->
+    <string name="menu_api">🔑 API 입력</string>
+    <string name="menu_update">🔄 펌업 (업데이트)</string>
+    <string name="menu_support">☕ 후원하기</string>
+    <string name="title_api">🔑 API 입력</string>
+    <string name="title_update">🔄 펌업 (앱 업데이트)</string>
+    <string name="title_support">☕ 후원하기</string>
     <string name="btn_start">매물 찾기 시작</string>
     <string name="btn_stop">매물 찾기 종료</string>
-    <string name="btn_glasses_connect">안경 연결</string>
-    <string name="btn_glasses_stop">연결 중지</string>
 
-    <string name="section_condition">조건 설정</string>
+    <string name="section_condition">검색 조건</string>
     <string name="section_api">공식 API 키 (이 휴대폰에만 저장)</string>
+    <string name="section_advanced">고급 검색 · 매물 직접 비교</string>
     <string name="section_manual">매물 직접 비교</string>
     <string name="section_result">급매 후보</string>
+    <string name="section_update">앱 업데이트 (펌업)</string>
+    <string name="section_support">후원 · 정보</string>
     <string name="section_about">앱 정보 · 후원</string>
+    <string name="section_keys">API 키</string>
+    <string name="section_high">고급 · 직접 비교</string>
 
     <string name="label_period">실거래가 비교 기간</string>
-    <string name="label_region">지역 (중복 선택)</string>
+    <string name="label_region">지역</string>
     <string name="label_area">평형 / 면적</string>
-    <string name="label_threshold">급매 기준 (기준가 대비)</string>
+    <string name="label_threshold">급매 기준 %</string>
     <string name="hint_drop_cap">기준가 대비 25% 이상 낮은 거래·호가는 이상치(전세·오타·다른 단지)로 보고 제외합니다 · 실제 급매 3~24%만 알립니다</string>
     <string name="label_interval">자동 스캔 간격</string>
 
@@ -37,16 +49,17 @@
     <string name="btn_compare">실거래가와 비교</string>
 
     <string name="btn_test_alert">테스트용 가상 급매 알림 보내기</string>
+    <string name="hint_test_alert">폰 결과 목록에 가상 급매 카드 1장을 넣어 화면을 시험합니다.</string>
+    <string name="btn_test_alert_short">테스트 알림</string>
     <string name="btn_scan_now">지금 한 번 스캔</string>
     <string name="btn_support">카카오페이 후원 QR 열기</string>
+    <string name="hint_support">이 앱이 도움이 되었다면 카카오페이로 커피 한 잔 보내 주세요. 후원은 자발적이며 어떤 기능도 잠기지 않습니다.</string>
 
-    <!-- v1.2: 업데이트·펌업·음성 제어 -->
-    <string name="btn_check_update">업데이트 확인 · 자동 펌업</string>
-    <string name="btn_push_glasses">안경 자동 펌업</string>
-    <string name="label_auto_push">연결 시 안경 자동 펌업</string>
-    <string name="label_voice">안경 음성 제어</string>
-    <string name="btn_voice_command">🎤 음성 명령</string>
-    <string name="hint_voice">켜면 안경 한 번 탭이 음성 명령이 됩니다 · 말로: 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트</string>
+    <!-- v1.16: 업데이트(펌업) — 폰 앱 자체 업데이트만 -->
+    <string name="btn_check_update">최신 버전 확인 · 앱 펌업</string>
+    <string name="btn_check_update_short">업데이트 확인</string>
+    <string name="label_version">v1.16 (versionCode 17) · 개인 개발·테스트용 빌드</string>
 
     <string name="notice_legal">이 앱은 국토교통부 실거래가 공개시스템 Open API, 네이버 검색 Open API, 카카오/다음 검색 API만 사용합니다. 네이버 부동산·호갱노노를 긁지 않고, 단지명 검색 링크로 바로가기만 제공합니다.</string>
+    <string name="notice_sources">데이터 출처: 국토교통부 실거래가 공개시스템 Open API · 네이버 검색 Open API · 카카오/다음 검색 API</string>
 </resources>

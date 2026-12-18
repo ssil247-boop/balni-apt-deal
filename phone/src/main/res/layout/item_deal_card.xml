@@ -176,14 +176,4 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <Button
-        android:id="@+id/btnSendToGlasses"
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_button_primary"
-        android:text="이 후보를 안경으로 보내기"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFFFF"
-        android:textSize="12sp" />
 </LinearLayout>

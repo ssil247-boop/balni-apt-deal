@@ -7,17 +7,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -28,65 +34,61 @@ import com.balni.aptdeal.shared.calc.ScanInterval
 import com.balni.aptdeal.shared.calc.TradeWindow
 import com.balni.aptdeal.shared.link.DealLinks
 import com.balni.aptdeal.shared.model.AreaBand
-import com.balni.aptdeal.shared.model.AreaCalc
 import com.balni.aptdeal.shared.model.RegionCatalog
 import com.balni.aptdeal.shared.model.Sido
 import com.balni.aptdeal.shared.protocol.AlertCachePolicy
 import com.balni.aptdeal.shared.protocol.DealAlert
-import com.balni.aptdeal.shared.protocol.DealCodec
 import com.balni.aptdeal.shared.ui.DealCardTexts
-import com.balni.aptdeal.shared.update.ReleaseInfo
 import com.balni.aptdeal.shared.update.UpdatePolicy
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
+/**
+ * v1.16 — 심플해진 메인 화면.
+ *
+ *   ① 매물 찾기 시작/종료 (+ 지금 한 번 스캔)
+ *   ② 검색 조건 (기간 · 지역 · 평형/면적 · 급매 기준 % · 자동 스캔 간격 — 콤팩트)
+ *   ③ 고급 검색 · 매물 직접 비교 (실거래 급락도 함께 보기 스위치 · 단지명/면적/호가 비교 · 테스트 알림)
+ *   ④ 결과값 (급매 후보 카드 목록 + 빈 상태 안내)
+ *
+ * 우측 상단 ⚙ 버튼을 누르면 그 아래에 둥근 흰색 드롭다운 팝업([popup_settings_menu.xml])이 뜨고
+ *   · 🔑 API 입력        → [SettingsActivity] PANEL_API
+ *   · 🔄 펌업 (업데이트) → [SettingsActivity] PANEL_UPDATE
+ *   · ☕ 후원하기        → [SettingsActivity] PANEL_SUPPORT
+ * 한 화면이 바로 열린다.
+ * 안경 연결·음성 검색 기능은 v1.16 에서 삭제했다 (폰 단독 앱).
+ */
 class MainActivity : AppCompatActivity() {
-
-    companion object {
-        private const val RC_MIC = 101
-    }
 
     private lateinit var prefs: Prefs
     private var suppressWrites = false
 
-    private lateinit var btnGlassesToggle: Button
+    private lateinit var btnSettings: ImageButton
     private lateinit var btnToggle: Button
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var lastScanText: TextView
-    private lateinit var periodGroup: android.widget.RadioGroup
+    private lateinit var periodGroup: RadioGroup
     private lateinit var periodHint: TextView
     private lateinit var sidoSeoul: CheckBox
     private lateinit var sidoIncheon: CheckBox
     private lateinit var sidoGyeonggi: CheckBox
     private lateinit var regionSummary: TextView
-    private lateinit var areaGroup: android.widget.RadioGroup
-    private lateinit var thresholdGroup: android.widget.RadioGroup
-    private lateinit var intervalGroup: android.widget.RadioGroup
+    private lateinit var areaGroup: RadioGroup
+    private lateinit var thresholdGroup: RadioGroup
+    private lateinit var intervalGroup: RadioGroup
     private lateinit var intervalHint: TextView
-    private lateinit var inputDataKey: EditText
-    private lateinit var inputNaverId: EditText
-    private lateinit var inputNaverSecret: EditText
-    private lateinit var inputKakaoKey: EditText
-    private lateinit var keyStatus: TextView
-    private lateinit var quoteKeyHint: TextView
+    private lateinit var candidateContainer: LinearLayout
+    private lateinit var emptyResult: TextView
+    private lateinit var btnScanNow: Button
+    private lateinit var updateBanner: TextView
     private lateinit var switchTradeDrops: Switch
     private lateinit var inputComplex: EditText
     private lateinit var inputArea: EditText
     private lateinit var inputAsking: EditText
-    private lateinit var candidateContainer: LinearLayout
-    private lateinit var emptyResult: TextView
-    private lateinit var btnTestAlert: Button
-    private lateinit var btnScanNow: Button
-
-    // v1.2 — 업데이트·음성
-    private lateinit var updateBanner: TextView
-    private lateinit var updateStatusText: TextView
-    private lateinit var switchAutoPush: CheckBox
-    private lateinit var switchVoice: Switch
-    private lateinit var voiceHint: TextView
+    private var settingsPopup: PopupWindow? = null
     private val updater by lazy { UpdateManager(this, prefs) }
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -107,7 +109,7 @@ class MainActivity : AppCompatActivity() {
         val purged = prefs.migrateAlertCache()
         loadSettings()
         wireListeners()
-        requestRuntimePermissions()
+        requestNotificationPermission()
         refreshRunningState()
         renderAlerts(prefs.lastAlerts)
         if (purged) {
@@ -121,11 +123,19 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("확인", null)
                 .show()
         }
-        checkForUpdate(showDialog = false)
+        checkUpdateBanner()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 설정 화면(⚙)에서 API 키·급락 옵션·조건을 바꾸고 돌아오면 다시 읽는다
+        loadSettings()
+        renderAlerts(prefs.lastAlerts)
+        refreshRunningState()
     }
 
     private fun bindViews() {
-        btnGlassesToggle = findViewById(R.id.btnGlassesToggle)
+        btnSettings = findViewById(R.id.btnSettings)
         btnToggle = findViewById(R.id.btnToggleScan)
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
@@ -140,25 +150,14 @@ class MainActivity : AppCompatActivity() {
         thresholdGroup = findViewById(R.id.thresholdGroup)
         intervalGroup = findViewById(R.id.intervalGroup)
         intervalHint = findViewById(R.id.intervalHint)
-        inputDataKey = findViewById(R.id.inputDataKey)
-        inputNaverId = findViewById(R.id.inputNaverId)
-        inputNaverSecret = findViewById(R.id.inputNaverSecret)
-        inputKakaoKey = findViewById(R.id.inputKakaoKey)
-        keyStatus = findViewById(R.id.keyStatus)
-        quoteKeyHint = findViewById(R.id.quoteKeyHint)
+        candidateContainer = findViewById(R.id.candidateContainer)
+        emptyResult = findViewById(R.id.emptyResult)
+        btnScanNow = findViewById(R.id.btnScanNow)
+        updateBanner = findViewById(R.id.updateBanner)
         switchTradeDrops = findViewById(R.id.switchTradeDrops)
         inputComplex = findViewById(R.id.inputComplex)
         inputArea = findViewById(R.id.inputArea)
         inputAsking = findViewById(R.id.inputAsking)
-        candidateContainer = findViewById(R.id.candidateContainer)
-        emptyResult = findViewById(R.id.emptyResult)
-        btnTestAlert = findViewById(R.id.btnTestAlert)
-        btnScanNow = findViewById(R.id.btnScanNow)
-        updateBanner = findViewById(R.id.updateBanner)
-        updateStatusText = findViewById(R.id.updateStatusText)
-        switchAutoPush = findViewById(R.id.switchAutoPush)
-        switchVoice = findViewById(R.id.switchVoice)
-        voiceHint = findViewById(R.id.voiceHint)
 
         areaGroup.check(R.id.areaAll)
         thresholdGroup.check(R.id.thr5)
@@ -166,7 +165,7 @@ class MainActivity : AppCompatActivity() {
         syncIntervalChips()
     }
 
-    // ── 설정 불러오기 ───────────────────────────────────────────────────
+    // ── 검색 조건 불러오기 ─────────────────────────────────────────────
 
     private fun loadSettings() {
         suppressWrites = true
@@ -176,7 +175,7 @@ class MainActivity : AppCompatActivity() {
             else -> periodGroup.check(R.id.period6)
         }
         when (prefs.areaBand) {
-            AreaBand.UNDER_20 -> areaGroup.check(R.id.area20)
+            AreaBand.BAND_20 -> areaGroup.check(R.id.area20)
             AreaBand.BAND_30 -> areaGroup.check(R.id.area30)
             AreaBand.OVER_40 -> areaGroup.check(R.id.area40)
             else -> areaGroup.check(R.id.areaAll)
@@ -194,21 +193,29 @@ class MainActivity : AppCompatActivity() {
             else -> intervalGroup.check(R.id.intManual)
         }
         updateIntervalHint()
-        inputDataKey.setText(prefs.dataKey)
-        inputNaverId.setText(prefs.naverId)
-        inputNaverSecret.setText(prefs.naverSecret)
-        inputKakaoKey.setText(prefs.kakaoKey)
-        switchTradeDrops.isChecked = prefs.includeTradeDrops
-        switchVoice.isChecked = prefs.voiceControlEnabled
-        switchAutoPush.isChecked = prefs.autoPushGlasses
         syncSidoChecks()
         updatePeriodHint()
         updateRegionSummary()
-        updateKeyStatus()
+        switchTradeDrops.isChecked = prefs.includeTradeDrops
         suppressWrites = false
     }
 
     private fun wireListeners() {
+        btnSettings.setOnClickListener { showSettingsPopup() }
+        updateBanner.setOnClickListener { openSettingsPanel(SettingsActivity.PANEL_UPDATE) }
+
+        // ③ 고급 검색 · 매물 직접 비교 — v1.16 에서 메인으로 다시 나온 항목들
+        switchTradeDrops.setOnCheckedChangeListener { _, checked ->
+            if (suppressWrites) return@setOnCheckedChangeListener
+            prefs.includeTradeDrops = checked
+        }
+        findViewById<Button>(R.id.btnCompare).setOnClickListener { runManualCompare() }
+        findViewById<Button>(R.id.btnTestAlert).setOnClickListener {
+            DealMonitorService.showTestAlert(this)
+            Toast.makeText(this, "가상 급매 카드를 결과 목록에 넣었습니다", Toast.LENGTH_SHORT).show()
+            renderAlerts(prefs.lastAlerts)
+        }
+
         periodGroup.setOnCheckedChangeListener { _, id ->
             if (suppressWrites) return@setOnCheckedChangeListener
             prefs.periodMonths = when (id) {
@@ -257,65 +264,16 @@ class MainActivity : AppCompatActivity() {
         sidoGyeonggi.setOnClickListener { onSidoToggled(Sido.GYEONGGI, sidoGyeonggi.isChecked) }
 
         findViewById<Button>(R.id.btnPickRegions).setOnClickListener { showRegionDialog() }
-        findViewById<Button>(R.id.btnSaveKeys).setOnClickListener { saveKeys() }
-        // v1.9 — 실거래 급락 카드는 기본으로 숨긴다. 켜면 저장된 급락 카드도 다시 보인다
-        switchTradeDrops.setOnCheckedChangeListener { _, checked ->
-            prefs.includeTradeDrops = checked
-            updateKeyStatus()
-            renderAlerts(prefs.lastAlerts)
-        }
-        findViewById<Button>(R.id.btnCompare).setOnClickListener { runManualCompare() }
-        findViewById<Button>(R.id.btnSupport).setOnClickListener {
-            openUrl(prefs.supportUrl)
-        }
 
-        wireGlassesToggle()
-        wireToggle()
-        wireUpdateControls()
-        wireVoiceControls()
-        btnTestAlert.setOnClickListener {
-            DealMonitorService.sendTestAlert(this)
-            Toast.makeText(this, "가상 급매 알림을 안경으로 보냅니다", Toast.LENGTH_SHORT).show()
-        }
-        btnScanNow.setOnClickListener {
-            // v1.13 — 「지금 한 번 스캔」을 누를 때 입력칸의 키를 먼저 조용히 저장한다
-            //   (「키 저장」을 따로 누르지 않아도 방금 넣은 키로 스캔한다)
-            saveKeys(showToast = false)
-            if (prefs.dataKey.isBlank()) {
-                Toast.makeText(this, "먼저 data.go.kr 서비스키를 입력하세요", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (warnIfNoQuoteKey()) return@setOnClickListener
-            DealMonitorService.scanNow(this)
-            Toast.makeText(this, "지금 한 번 스캔합니다", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** 안경 연결 / 연결 중지 — 매물 찾기와 독립 */
-    private fun wireGlassesToggle() {
-        btnGlassesToggle.setOnClickListener {
-            if (DealMonitorService.isGlassesLinkOn()) {
-                DealMonitorService.stopGlasses(this@MainActivity)
-                Toast.makeText(this@MainActivity, "안경 연결을 중지합니다", Toast.LENGTH_SHORT).show()
-            } else {
-                DealMonitorService.connectGlasses(this@MainActivity)
-                Toast.makeText(this@MainActivity, "안경 연결을 시작합니다 — 안경 앱을 켜세요", Toast.LENGTH_SHORT).show()
-            }
-            btnGlassesToggle.postDelayed({ refreshRunningState() }, 400)
-        }
-    }
-
-    /** 매물 찾기 시작/종료 — 안경 연결과 독립 */
-    private fun wireToggle() {
         btnToggle.setOnClickListener {
             if (DealMonitorService.isScanRunning()) {
                 DealMonitorService.stopScan(this@MainActivity)
                 Toast.makeText(this@MainActivity, "매물 찾기를 종료합니다", Toast.LENGTH_SHORT).show()
             } else {
-                // v1.13 — 매물 찾기 시작 시 입력칸의 키를 먼저 조용히 저장한다
-                saveKeys(showToast = false)
                 if (prefs.dataKey.isBlank()) {
-                    Toast.makeText(this@MainActivity, "공식 API 키를 먼저 저장하세요 (data.go.kr)", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "⚙ → 🔑 API 입력에서 공식 API 키(data.go.kr)를 먼저 저장하세요", Toast.LENGTH_LONG).show()
+                    openSettingsPanel(SettingsActivity.PANEL_API)
+                    return@setOnClickListener
                 }
                 if (warnIfNoQuoteKey()) {
                     btnToggle.postDelayed({ refreshRunningState() }, 400)
@@ -326,138 +284,67 @@ class MainActivity : AppCompatActivity() {
             }
             btnToggle.postDelayed({ refreshRunningState() }, 400)
         }
-    }
-
-    // ── v1.2: 업데이트 · 안경 펌업 · 음성 ────────────────────────────
-
-    private fun wireUpdateControls() {
-        btnCheckUpdateListener()
-        updateBanner.setOnClickListener { checkForUpdate(showDialog = true) }
-        findViewById<Button>(R.id.btnPushGlasses).setOnClickListener {
-            if (!DealMonitorService.isGlassesLinkOn()) {
-                Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
+        btnScanNow.setOnClickListener {
+            if (prefs.dataKey.isBlank()) {
+                Toast.makeText(this, "⚙ → 🔑 API 입력에서 data.go.kr 서비스키를 먼저 입력하세요", Toast.LENGTH_SHORT).show()
+                openSettingsPanel(SettingsActivity.PANEL_API)
                 return@setOnClickListener
             }
-            DealMonitorService.updateGlasses(this)
-            Toast.makeText(this, "안경 앱을 보냅니다 — 진행률은 상태줄에 표시됩니다", Toast.LENGTH_LONG).show()
-        }
-        switchAutoPush.setOnCheckedChangeListener { _, checked ->
-            prefs.autoPushGlasses = checked
+            if (warnIfNoQuoteKey()) return@setOnClickListener
+            DealMonitorService.scanNow(this)
+            Toast.makeText(this, "지금 한 번 스캔합니다", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun btnCheckUpdateListener() {
-        findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener { checkForUpdate(showDialog = true) }
+    /**
+     * v1.16 — ⚙ 버튼을 누르면 별도 화면이 아니라 그 버튼 바로 아래에
+     * 둥근 흰색 드롭다운 팝업(3줄: 🔑 API 입력 · 🔄 펌업 · ☕ 후원하기)을 띄운다.
+     */
+    private fun showSettingsPopup() {
+        settingsPopup?.dismiss()
+        val content = LayoutInflater.from(this).inflate(R.layout.popup_settings_menu, null)
+        val density = resources.displayMetrics.density
+        val popupWidth = (220 * density).toInt()
+        val popup = PopupWindow(
+            content,
+            popupWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+        popup.isOutsideTouchable = true
+        popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        popup.elevation = 12f * density
+        content.findViewById<View>(R.id.menuApi).setOnClickListener {
+            popup.dismiss()
+            openSettingsPanel(SettingsActivity.PANEL_API)
+        }
+        content.findViewById<View>(R.id.menuUpdate).setOnClickListener {
+            popup.dismiss()
+            openSettingsPanel(SettingsActivity.PANEL_UPDATE)
+        }
+        content.findViewById<View>(R.id.menuSupport).setOnClickListener {
+            popup.dismiss()
+            openSettingsPanel(SettingsActivity.PANEL_SUPPORT)
+        }
+        popup.setOnDismissListener { settingsPopup = null }
+        settingsPopup = popup
+        // ⚙ 버튼 오른쪽 끝에 맞춰 그 바로 아래(6dp)에 띄운다
+        val xOffset = btnSettings.width - popupWidth
+        popup.showAsDropDown(btnSettings, xOffset, (6 * density).toInt())
     }
 
-    private fun wireVoiceControls() {
-        switchVoice.setOnCheckedChangeListener { _, checked ->
-            prefs.voiceControlEnabled = checked
-            DealMonitorService.syncSettings(this)
-            Toast.makeText(
-                this,
-                if (checked) "안경 음성 제어 켬 — 안경 한 번 탭 = 음성 명령" else "안경 음성 제어 끔 — 한 번 탭 = 다음 알림",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-        findViewById<Button>(R.id.btnVoiceCommand).setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), RC_MIC)
-                Toast.makeText(this, "마이크 권한을 허용한 뒤 다시 눌러 주세요", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-            DealMonitorService.startVoice(this)
-            Toast.makeText(this, "말씀하세요 — 다음 · 상세 · 요약 · 스캔 · 종료 · 업데이트", Toast.LENGTH_LONG).show()
-        }
+    /** ⚙ 드롭다운에서 고른 설정 화면(API 입력 · 펌업 · 후원하기)을 바로 연다 */
+    private fun openSettingsPanel(panel: String) {
+        startActivity(SettingsActivity.intent(this, panel))
     }
 
-    /** 최신 릴리스 확인 — 앱을 열 때 조용히, 버튼을 누르면 결과 창까지 */
-    private fun checkForUpdate(showDialog: Boolean) {
-        updateStatusText.text = "업데이트 확인 중…"
-        updater.checkAsync(force = true) { result ->
+    /** 최신 릴리스 확인 — 새 버전이 있으면 메인 상단에 배너만 띄운다 (버튼은 ⚙ 설정 안에) */
+    private fun checkUpdateBanner() {
+        updater.checkAsync(force = false) { result ->
             if (isFinishing || isDestroyed) return@checkAsync
-            val remote = result.remote
-            updateStatusText.text = UpdatePolicy.phoneStatusText(
-                BuildConfig.VERSION_CODE,
-                BuildConfig.VERSION_NAME,
-                remote
-            )
-            val banner = UpdatePolicy.bannerText(BuildConfig.VERSION_CODE, remote)
+            val banner = UpdatePolicy.bannerText(BuildConfig.VERSION_CODE, result.remote)
             updateBanner.text = banner
             updateBanner.visibility = if (banner.isBlank()) View.GONE else View.VISIBLE
-            if (showDialog) showUpdateDialog(result)
-        }
-    }
-
-    private fun showUpdateDialog(result: UpdateManager.Check) {
-        val remote = result.remote
-        if (remote == null) {
-            AlertDialog.Builder(this)
-                .setTitle("업데이트 확인")
-                .setMessage(result.message)
-                .setPositiveButton("확인", null)
-                .show()
-            return
-        }
-        val phoneNewer = UpdatePolicy.isNewer(remote.versionCode, BuildConfig.VERSION_CODE)
-        val glassesBehind = prefs.glassesVersionCode < remote.versionCode
-        val builder = StringBuilder()
-        builder.append("현재 폰 v").append(BuildConfig.VERSION_NAME)
-            .append(" (versionCode ").append(BuildConfig.VERSION_CODE).append(")\n")
-        builder.append("릴리스 ").append(remote.displayVersion())
-            .append(" (versionCode ").append(remote.versionCode).append(")\n")
-        builder.append(UpdatePolicy.glassesVersionText(prefs.glassesVersionCode, prefs.glassesVersionName))
-        if (glassesBehind) builder.append(" → 새 안경 앱 있음")
-        builder.append("\n\n")
-        builder.append(if (phoneNewer) "새 폰 앱이 있습니다 — '폰 업데이트'를 누르면 내려받아 설치합니다." else "폰 앱은 최신입니다.")
-        remote.phoneApk?.let { builder.append("\n폰 APK ").append(mbText(it.size)) }
-        remote.glassesApk?.let { builder.append(" · 안경 APK ").append(mbText(it.size)) }
-        remote.publishedAt.take(10).takeIf { it.isNotBlank() }?.let { builder.append("\n게시 ").append(it) }
-
-        AlertDialog.Builder(this)
-            .setTitle("업데이트 확인")
-            .setMessage(builder.toString())
-            .setPositiveButton(if (phoneNewer) "폰 업데이트" else "폰 최신") { _, _ ->
-                if (phoneNewer) runPhoneUpdate()
-            }
-            .setNeutralButton("안경 펌업") { _, _ ->
-                if (!DealMonitorService.isGlassesLinkOn()) {
-                    Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
-                } else {
-                    DealMonitorService.updateGlasses(this)
-                }
-            }
-            .setNegativeButton("닫기", null)
-            .show()
-    }
-
-    private fun mbText(bytes: Long): String =
-        if (bytes <= 0L) "" else String.format(Locale.KOREA, "%.1fMB", bytes / 1024.0 / 1024.0)
-
-    /** 폰 앱 자체 업데이트 — 내려받아 SHA-256 확인 후 설치 화면을 연다 */
-    private fun runPhoneUpdate() {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("폰 앱 업데이트")
-            .setMessage("새 버전 내려받는 중… 0%")
-            .setCancelable(false)
-            .setNegativeButton("취소", null)
-            .create()
-        dialog.show()
-        updater.downloadAsync(ReleaseInfo.PHONE_ASSET, onProgress = { sent, total ->
-            runOnUiThread { dialog.setMessage(UpdatePolicy.downloadProgressText(sent, total)) }
-        }) { download ->
-            dialog.dismiss()
-            if (!download.ok || download.file == null) {
-                Toast.makeText(this, download.message, Toast.LENGTH_LONG).show()
-                return@downloadAsync
-            }
-            val error = updater.install(download.file)
-            if (error == null) {
-                Toast.makeText(this, "설치 화면에서 '설치'를 눌러 주세요", Toast.LENGTH_LONG).show()
-            } else {
-                Toast.makeText(this, error, Toast.LENGTH_LONG).show()
-                if (!updater.canInstallPackages()) updater.openInstallPermissionSettings()
-            }
         }
     }
 
@@ -606,37 +493,10 @@ class MainActivity : AppCompatActivity() {
         periodHint.text = "${window.label()} 실거래가와 비교"
     }
 
-    // ── API 키 ─────────────────────────────────────────────────────────
-
-    /**
-     * @param showToast false 면 안내 없이 저장만 한다 — 「지금 한 번 스캔」·「매물 찾기 시작」 직전 자동 저장 (v1.13)
-     */
-    private fun saveKeys(showToast: Boolean = true) {
-        prefs.dataKey = inputDataKey.text.toString()
-        prefs.naverId = inputNaverId.text.toString()
-        prefs.naverSecret = inputNaverSecret.text.toString()
-        prefs.kakaoKey = inputKakaoKey.text.toString()
-        updateKeyStatus()
-        if (showToast) Toast.makeText(this, "키를 이 휴대폰에 저장했습니다", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun updateKeyStatus() {
-        val data = if (prefs.dataKey.isBlank()) "실거래가 키 없음" else "실거래가 키 저장됨"
-        val naver = if (prefs.naverId.isBlank() || prefs.naverSecret.isBlank()) "네이버 없음" else "네이버 저장됨"
-        val kakao = if (prefs.kakaoKey.isBlank()) "카카오 없음" else "카카오 저장됨"
-        // v1.9 — 급매물은 블로그·웹 게시글(호가)에서만 찾는다
-        val mode = when {
-            prefs.hasQuoteKey && prefs.includeTradeDrops -> "블로그·웹 급매물 + 실거래 급락(옵션 켬)"
-            prefs.hasQuoteKey -> "블로그·웹 급매물만"
-            else -> "급매물 검색 키 없음 — 카카오 REST API 키(무료) 필요"
-        }
-        keyStatus.text = "$data · $naver · $kakao → $mode"
-        quoteKeyHint.visibility = if (prefs.hasQuoteKey) View.GONE else View.VISIBLE
-    }
-
     /**
      * v1.9 — 검색 키가 없으면 스캔을 돌려도 급매물이 나오지 않는다.
      * 안내 창을 띄우고 true 를 돌려준다(스캔은 시작하지 않는다). 실거래 급락 옵션을 켠 경우에는 그대로 진행한다.
+     * v1.16 — 키 입력칸이 ⚙ 설정 안으로 옮겨져 안내 창에서 바로 설정을 열 수 있다.
      */
     private fun warnIfNoQuoteKey(): Boolean {
         if (prefs.hasQuoteKey || prefs.includeTradeDrops) return false
@@ -644,18 +504,16 @@ class MainActivity : AppCompatActivity() {
             .setTitle("급매물 검색 키가 필요합니다")
             .setMessage(
                 "${DealScanner.QUOTE_KEY_GUIDE}\n\n" +
-                    "카카오 REST API 키는 developers.kakao.com 에서 무료로 발급받아 아래 「API 키」 칸에 넣으면 됩니다.\n" +
+                    "카카오 REST API 키는 developers.kakao.com 에서 무료로 발급받아 우측 상단 ⚙ → 🔑 API 입력 화면에서 넣으면 됩니다.\n" +
                     "낮은 실거래가(이미 팔린 거래)는 급매물로 보여 주지 않습니다."
             )
-            .setPositiveButton("확인", null)
+            .setPositiveButton("🔑 API 입력 열기") { _, _ -> openSettingsPanel(SettingsActivity.PANEL_API) }
+            .setNegativeButton("닫기", null)
             .show()
         return true
     }
 
-    /** 저장된 키로 검색 소스를 고른다 — 네이버 → 카카오 → (없으면) 실거래 급락 모드 */
-    private fun buildBlogSource(): BlogSource = ScanSources.blog(prefs)
-
-    // ── 매물 직접 비교 ─────────────────────────────────────────────────
+    // ── 매물 직접 비교 (v1.16: 메인 화면에서 바로) ────────────────────
 
     private fun runManualCompare() {
         val name = inputComplex.text.toString().trim()
@@ -666,12 +524,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (prefs.dataKey.isBlank()) {
-            Toast.makeText(this, "data.go.kr 서비스키를 먼저 저장하세요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "data.go.kr 서비스키를 먼저 저장하세요 (⚙ → 🔑 API 입력)", Toast.LENGTH_SHORT).show()
+            openSettingsPanel(SettingsActivity.PANEL_API)
             return
         }
         val regions = RegionCatalog.resolve(prefs.regionCodes)
         if (regions.isEmpty()) {
-            Toast.makeText(this, "지역을 먼저 선택하세요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "지역을 먼저 선택하세요 (검색 조건)", Toast.LENGTH_SHORT).show()
             return
         }
         val askingWon = (askingManWon ?: 0L) * 10_000L
@@ -682,7 +541,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "실거래가를 조회합니다…", Toast.LENGTH_SHORT).show()
         val scanner = DealScanner(
             trades = ApiTradeSource(prefs.dataKey),
-            blogs = buildBlogSource()
+            blogs = ScanSources.blog(prefs)
         )
         Thread {
             val result = scanner.compareManual(
@@ -694,6 +553,7 @@ class MainActivity : AppCompatActivity() {
                 thresholdPct = prefs.thresholdPct
             )
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 val candidate = result.candidate
                 if (candidate == null) {
                     Toast.makeText(this, result.error ?: "비교하지 못했습니다", Toast.LENGTH_LONG).show()
@@ -702,11 +562,11 @@ class MainActivity : AppCompatActivity() {
                 val alert = DealAlert.fromCandidate(candidate)
                 val merged = listOf(alert) + prefs.lastAlerts.filter { it.id != alert.id }
                 prefs.lastAlerts = merged
-                renderAlerts(prefs.lastAlerts)
-                DealMonitorService.pushAlert(this, DealCodec.encodeDeal(alert))
+                // 메인 화면 결과 목록 갱신
+                sendBroadcast(Intent(DealMonitorService.ACTION_STATE).setPackage(packageName))
                 Toast.makeText(
                     this,
-                    if (alert.isLower) "${alert.pctText()}% 낮습니다 — 안경으로도 보냈습니다" else "기준가보다 낮지 않습니다",
+                    if (alert.isLower) "${alert.pctText()}% 낮습니다 — 결과 목록에 추가했습니다" else "기준가보다 낮지 않습니다",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -718,16 +578,12 @@ class MainActivity : AppCompatActivity() {
     private fun refreshRunningState() {
         val st = DealMonitorService.state
         val scanning = st.scanActive
-        val glassesOn = st.glassesLinkOn
 
         btnToggle.text = if (scanning) getString(R.string.btn_stop) else getString(R.string.btn_start)
         btnToggle.setBackgroundResource(if (scanning) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
 
-        btnGlassesToggle.text = if (glassesOn) getString(R.string.btn_glasses_stop) else getString(R.string.btn_glasses_connect)
-        btnGlassesToggle.setBackgroundResource(if (glassesOn) R.drawable.bg_button_stop else R.drawable.bg_button_primary)
-
         statusDot.setBackgroundResource(if (st.serviceNeeded) R.drawable.bg_status_dot_on else R.drawable.bg_status_dot_off)
-        statusText.text = st.statusLine(prefs.intervalDays)
+        statusText.text = st.scanStatusLine(prefs.intervalDays)
 
         val last = prefs.lastScanAt
         val message = DealMonitorService.lastMessage.ifBlank { prefs.lastStatus }
@@ -741,13 +597,6 @@ class MainActivity : AppCompatActivity() {
             message
         } else {
             "마지막 스캔: 없음"
-        }
-
-        // v1.2 — 음성 상태·펌업 진행률을 음성 안내줄에 그대로 보여 준다
-        voiceHint.text = when {
-            DealMonitorService.lastMessage.startsWith("음성") -> DealMonitorService.lastMessage
-            DealMonitorService.lastMessage.startsWith("안경 전송 중") -> DealMonitorService.lastMessage
-            else -> getString(R.string.hint_voice)
         }
     }
 
@@ -790,10 +639,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 )
             }
-            card.findViewById<Button>(R.id.btnSendToGlasses).setOnClickListener {
-                DealMonitorService.pushAlert(this, DealCodec.encodeDeal(alert))
-                Toast.makeText(this, "안경으로 보냈습니다", Toast.LENGTH_SHORT).show()
-            }
             candidateContainer.addView(card)
         }
         refreshRunningState()
@@ -809,20 +654,15 @@ class MainActivity : AppCompatActivity() {
 
     // ── 권한·생명주기 ──────────────────────────────────────────────────
 
-    private fun requestRuntimePermissions() {
-        val needed = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-                needed.add(Manifest.permission.BLUETOOTH_CONNECT)
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)
-                needed.add(Manifest.permission.BLUETOOTH_SCAN)
-        }
+    /**
+     * v1.16 — 폰 단독 앱: 블루투스(BLUETOOTH_*)·마이크(RECORD_AUDIO) 런타임 권한 요청을 삭제했다.
+     * 남은 것은 알림 권한(POST_NOTIFICATIONS, Android 13+) 하나뿐이다.
+     */
+    private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                needed.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (needed.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 100)
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            }
         }
     }
 

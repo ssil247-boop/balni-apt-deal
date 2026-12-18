@@ -45,8 +45,11 @@ data class MonitorState(
         else -> "매물 찾는 중 · ${ScanInterval.intervalLabel(intervalDays)}"
     }
 
-    /** 폰 첫 화면 상태줄 — "안경 연결됨 (1대) · 매물 찾는 중 · 1일 간격" */
+    /** 폰 첫 화면 상태줄 — "안경 연결됨 (1대) · 매물 찾는 중 · 1일 간격" (v1.15 이하 호환) */
     fun statusLine(intervalDays: Int): String = "${glassesLabel} · ${scanLabel(intervalDays)}"
+
+    /** v1.16 — 폰 단독 앱 첫 화면 상태줄: 안경 상태 없이 매물 찾기만 — "매물 찾는 중 · 1일 간격" / "매물 찾기 꺼짐" */
+    fun scanStatusLine(intervalDays: Int): String = scanLabel(intervalDays)
 
     // ── 상태 전이 ────────────────────────────────────────────────────
 

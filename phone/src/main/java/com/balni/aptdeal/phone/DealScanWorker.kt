@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  *  · 「매물 찾기」가 켜져 있을 때만 돈다 (`Prefs.scanActive`).
  *  · 스캔하는 동안에만 잠깐 dataSync 포그라운드로 승격해(알림 4102) 중간에 끊기지 않게 한다.
  *    끝나면 WorkManager 가 알림을 내리고, 다음 스캔을 다시 예약한다.
- *  · 안경 연결 서비스가 살아 있고 안경이 붙어 있으면 새 급매를 그 서비스의 SPP 로 보낸다.
+ *  · v1.16 — 폰 단독 앱: 안경 전송을 삭제해 결과는 폰 결과 목록([Prefs.lastAlerts])에만 저장한다.
  */
 class DealScanWorker(
     appContext: Context,
@@ -47,7 +47,6 @@ class DealScanWorker(
 
         val outcome = withContext(Dispatchers.IO) { ScanRunner.run(prefs) }
         DealMonitorService.publishFromWorker(context, outcome.message)
-        DealMonitorService.deliverAlertsFromWorker(context, outcome.fresh)
         // 결과와 무관하게 다음 간격의 스캔을 예약한다 (자동 스캔이 꺼져 있으면 예약하지 않음)
         ScanScheduler.scheduleNext(context, prefs)
         Log.i(

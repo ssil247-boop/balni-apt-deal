@@ -13,7 +13,7 @@ import androidx.core.app.NotificationCompat
  * v1.15 — WorkManager 스캔 작업이 「실제 스캔 중」에만 잠깐 띄우는 포그라운드 알림.
  *
  * 서비스 알림([DealMonitorService] 의 4101)과 ID 를 분리해(4102), 작업이 끝나며
- * WM 이 자기 알림을 지워도 안경 연결 서비스 알림은 남는다.
+ * WM 이 자기 알림을 지워도 「지금 한 번 스캔」 서비스 알림은 남는다.
  */
 object ScanNotifications {
 
@@ -29,7 +29,7 @@ object ScanNotifications {
             "부동산 급매 알림",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "실거래가 대비 급매를 찾아 안경으로 알려 줍니다"
+            description = "실거래가 대비 급매를 찾아 알려 줍니다"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
