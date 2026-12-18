@@ -205,14 +205,25 @@ object AgencyListingFilter {
         "총정리", "리스트", "모음", "TOP", "랭킹", "순위", "특집", "일람", "거래 내역", "거래내역",
         "시세 정리", "시세정리", "매물 목록", "매물목록",
         // v1.13 — 경매·공매·재테크 글은 매물 글이 아니다
-        "경매", "공매", "재테크"
+        "경매", "공매", "재테크",
+        // v1.14 — 시장 동향·시황·브리핑 글은 공인중개사가 써도 매물 글이 아니다
+        //   (성실님 제보: 이지영공인중개사사무소 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」)
+        "시장 동향", "시장동향", "부동산 동향", "부동산동향", "거래 동향", "거래동향",
+        "전월세 동향", "전월세동향", "전월세 시장", "전월세시장", "아파트 동향", "아파트동향",
+        "시장 흐름", "시장흐름", "월간 동향", "월간동향", "주간 동향", "주간동향",
+        "최근 실거래 자료", "최근실거래자료", "시장 브리핑", "시장브리핑", "부동산 브리핑", "부동산브리핑",
+        "시황", "동향"
     )
 
     /** 10% 이상 정밀 검증에서 **추가로** 막는 낱말 — 시세·분석 글의 냄새 */
     private val STRICT_WORDS = listOf(
         "시세", "비교", "분석", "요약", "전망", "뉴스", "칼럼", "통계", "기획", "참고", "평균",
         "신고가", "최고가", "직전가", "매매 동향", "매매동향", "정리해", "알아보",
-        "경매", "공매", "재테크"
+        "경매", "공매", "재테크",
+        // v1.14 — 시장 동향·시황·브리핑 글
+        "시장 동향", "시장동향", "부동산 동향", "부동산동향", "거래 동향", "거래동향",
+        "전월세 시장", "전월세시장", "시장 흐름", "시장흐름", "월간 동향", "주간 동향",
+        "최근 실거래 자료", "시황", "동향", "브리핑"
     )
 
     /** 다른 단지 이름을 찾는 꼬리표 — 흔한 아파트 브랜드만 본다. */
@@ -308,6 +319,8 @@ object AgencyListingFilter {
         if (otherComplexNames(text, aptName).isNotEmpty()) return Reason.MANY_COMPLEXES
         val listing = listingPrices(text)
         if (listing.size > 1) return Reason.MANY_PRICES
+        // v1.14 — `6억대`·`6억 초중반`·`6~7억` 같은 가격대·범위 표현만 있고 확정 호가가 없는 글은 매물 글이 아니다
+        if (listing.isEmpty() && NaverBlogParser.vaguePriceSpans(text).isNotEmpty()) return Reason.VAGUE_PRICE
         val source = sourceOf(snippet)
         if (source.kind == SellerKind.AGENCY) return null
         // 비중개소(당근부동산·직거래)는 할인율과 무관하게 단일 매매 글 요건을 확인한다
@@ -477,6 +490,8 @@ object AgencyListingFilter {
         const val NO_SALE_INTENT = "매매한다는 표시가 없음"
         const val STRICT_WORD = "시세·분석 낱말이 있음"
         const val URGENT_BAIT = "급매 홍보·모음 글"
+        /** v1.14 — `6억대`·`6억 초중반`·`6~7억` 같은 대략적 가격대·범위 표현 */
+        const val VAGUE_PRICE = "가격대·범위 표현(6억대·6억 초중반·6~7억 등)은 호가로 보지 않음"
     }
 
     /**
@@ -505,7 +520,12 @@ object AgencyListingFilter {
         if (listingPrices(text).size > 1) return Verdict.fail(Reason.MANY_PRICES)
 
         val span = spans.firstOrNull { it.priceWon == askingWon }
-            ?: return Verdict.fail(Reason.NO_ASKING)
+        if (span == null) {
+            // v1.14 — `6억대`·`6억 초중반`·`6~7억` 같은 가격대·범위 표현은 단일 호가로 채택하지 않는다
+            if (NaverBlogParser.vaguePriceSpans(text).any { it.priceWon == askingWon })
+                return Verdict.fail(Reason.VAGUE_PRICE)
+            return Verdict.fail(Reason.NO_ASKING)
+        }
         val role = priceRole(text, span)
         if (role == PriceRole.NON_ASKING) return Verdict.fail(Reason.NO_ASKING)
 

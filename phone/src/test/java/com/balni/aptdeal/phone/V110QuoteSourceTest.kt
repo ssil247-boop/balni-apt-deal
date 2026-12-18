@@ -160,8 +160,9 @@ class V110QuoteSourceTest {
     }
 
     @Test
-    fun `출처 없는 예전 캐시는 형식 7 로 한 번 비운다`() {
-        assertEquals(7, AlertCachePolicy.FORMAT_CURRENT)
+    fun `출처 없는 예전 캐시는 형식 8 로 한 번 비운다`() {
+        assertEquals(8, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(7, 3))
         assertTrue(AlertCachePolicy.shouldPurge(6, 3))
         assertTrue(AlertCachePolicy.shouldPurge(5, 3))
         assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_CURRENT, 3))

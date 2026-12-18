@@ -152,7 +152,9 @@ def switch_row(d, x, y, w, label, on, size=28):
     return y + th
 
 
-def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False, v113=False):
+def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_v1_9.png", v110=False, v112=False, v113=False, v114=False):
+    # v1.14 미리보기는 v1.13 카드 내용을 그대로 쓰고, 아래에 v1.14 안내 카드를 추가한다
+    v113_card = v113 or v114
     W, H = 1080, 6600
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -364,24 +366,24 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
     iy = cy + 24
     # v1.5 — 카드 맨 윗줄 시·구·동 배지 (item_deal_card.xml 의 cardLocation)
     # v1.13 — 실제 사례: 검단 호반써밋1차 34A 정남향 인기동 7.2억 급매 (당근부동산·직거래 표기)
-    loc = "인천 검단구 당하동" if v113 else "인천 연수구 송도동"
+    loc = "인천 검단구 당하동" if v113_card else "인천 연수구 송도동"
     lw = d.textlength(loc, font=font(SANS, 26)) + 32
     rounded(d, [ix, iy - 4, ix + lw, iy + 44], radius=12, fill="#EFF3F6", outline="#D8DEE6")
     d.text((ix + 16, iy + 4), loc, font=font(SANS, 26), fill=PRIMARY_DARK)
     iy += 56
-    d.text((ix, iy), "호반써밋1차" if v113 else "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
-    badge = "16.3% 낮음" if v113 else "6.5% 낮음"
+    d.text((ix, iy), "호반써밋1차" if v113_card else "송도더샵센트럴파크", font=font(SANS, 34), fill=TEXT)
+    badge = "16.3% 낮음" if v113_card else "6.5% 낮음"
     bw = d.textlength(badge, font=font(SANS, 26)) + 32
     rounded(d, [inner_x2 - 26 - bw, iy - 4, inner_x2 - 26, iy + 44], radius=12, fill=TAG_LOW)
     d.text((inner_x2 - 26 - bw + 16, iy + 4), badge, font=font(SANS, 26), fill=PRIMARY)
     iy += 52
-    d.text((ix, iy), "35평형 · 84.97㎡ · 34A 타입(30평대)" if v113 else "35평형 · 84.97㎡ · 35평형(30평대)", font=font(SANS, 26), fill=DIM)
+    d.text((ix, iy), "35평형 · 84.97㎡ · 34A 타입(30평대)" if v113_card else "35평형 · 84.97㎡ · 35평형(30평대)", font=font(SANS, 26), fill=DIM)
     iy += 46
-    d.text((ix, iy), "매물 7억 2,000만원" if v113 else "매물 7억 9,500만원", font=f_price, fill=TEXT)
+    d.text((ix, iy), "매물 7억 2,000만원" if v113_card else "매물 7억 9,500만원", font=f_price, fill=TEXT)
     iy += 62
     compare_text = (
         "2026.12.05 실거래 8억 6,000만원 대비 1억 4,000만원(16.3%) 낮음"
-        if v113 else "2026.11.18 실거래 8억 5,000만원 대비 5,500만원(6.5%) 낮음"
+        if v113_card else "2026.11.18 실거래 8억 5,000만원 대비 5,500만원(6.5%) 낮음"
     )
     d.text((ix, iy), compare_text, font=font(SANS, 26), fill=PRIMARY)
     iy += 46
@@ -392,7 +394,7 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
     iy += 6
     trades_text = (
         "최근 실거래: 2026.12.05 8억 6,000만원 · 2026.11.12 8억 6,000만원"
-        if v113 else "최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원"
+        if v113_card else "최근 실거래: 2026.11.18 8억 5,000만원 · 2026.10.02 8억 4,200만원"
     )
     d.text((ix, iy), trades_text, font=font(SANS, 23), fill=DIM)
     iy += 44
@@ -409,8 +411,8 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
     d.text(((ix + inner_x2 - 26) / 2 - tw / 2, iy + 20), lab, font=font(SANS, 24), fill="#FFFFFF")
     iy += 80
     # v1.10 — 바로가기 검색어 자리에 출처 줄 + [출처 글] 버튼을 그린다
-    if v110 or v112 or v113:
-        if v113:
+    if v110 or v112 or v113 or v114:
+        if v113_card:
             src = "당근부동산 · 출처 글 2026.12.16 작성"
         elif v112:
             src = "청라대박부동산 작성 · 출처 글 2026.12.10 작성"
@@ -459,7 +461,44 @@ def build_phone_preview(version="1.9", version_code=10, out_name="preview_phone_
         iy += 32
     y += ch + 26
 
-    if v113:
+    if v114:
+        # 6-2) v1.14 — 시장 동향·6억대 가격대 필터 차단
+        ch = 1330
+        card(y, ch)
+        cy = y + 30
+        d.text((cx, cy), "v1.14 시장 동향·6억대 가격대 글 차단", font=f_card_title, fill=TEXT)
+        cy += 54
+        for line in wrap_draw(
+                d,
+                "「부동산앱 매물검색시 블로그 등 부동산 동향으로 두리뭉실 6억대 이런글은 제외해」 — "
+                "공인중개사가 쓴 시장 동향 글과 6억대·6~7억 같은 대략적 가격대 표현을 호가에서 뺏습니다.",
+                font(SANS, 25), inner_x2 - cx):
+            d.text((cx, cy), line, font=font(SANS, 25), fill=DIM)
+            cy += 34
+        cy += 16
+        rows = (
+            ("시장 동향 글 제외", "이지영공인중개사사무소 「삼송동부동산, 2026년 12월 분양권·아파트 매매·전월세 시장 동향」", "제외"),
+            ("동향·시황 표현", "시장 동향·부동산 동향·거래 동향·전월세 시장·시장 흐름·월간/주간 동향·최근 실거래 자료·시황", "제외"),
+            ("6억대 · 6억원대", "가격대 표현은 단일 호가로 파싱하지 않음 (6억대를 6억원 호가로 읽던 오탐 차단)", "제외"),
+            ("6억 초반·중반·후반·초중반", "6억 5천대 · 6억대 초반처럼 대략적 가격대를 호가로 읽지 않음", "제외"),
+            ("6억~7억 · 6~7억", "금액을 ~ · - 로 이은 범위 표현은 단일 호가가 아님", "제외"),
+            ("6억 5,000만원 · 7.2억", "확정 단일 호가는 그대로 통과 — 실제 매물 카드에 표시", "유지"),
+            ("v1.13 이하 캐시", "형식 8로 올려 동향·가격대 오탐 카드 첫 실행 시 자동 정리", "정리"),
+        )
+        for title, why, verdict in rows:
+            rounded(d, [cx, cy, inner_x2, cy + 112], radius=18, fill="#F9FAFB", outline=DIVIDER)
+            color = STOP if verdict == "제외" else PRIMARY
+            d.text((cx + 20, cy + 16), title, font=font(SANS, 28), fill=TEXT if verdict != "제외" else "#9CA3AF")
+            tw = d.textlength(verdict, font=font(SANS, 24)) + 30
+            rounded(d, [inner_x2 - 18 - tw, cy + 14, inner_x2 - 18, cy + 52], radius=12,
+                    fill="#FDECEC" if verdict == "제외" else TAG_LOW)
+            d.text((inner_x2 - 18 - tw + 15, cy + 18), verdict, font=font(SANS, 24), fill=color)
+            for line in wrap_draw(d, why, font(SANS, 23), inner_x2 - cx - 40):
+                d.text((cx + 20, cy + 62), line, font=font(SANS, 23), fill=DIM)
+                break
+            cy += 124
+        y += ch + 26
+    elif v113:
         # 6-2) v1.13 — 블로그·웹(온라인 플랫폼) 중개소·직거래 단일 매물 검색
         ch = 1230
         card(y, ch)
@@ -711,5 +750,6 @@ if __name__ == "__main__":
     print(build_phone_preview(version="1.10", version_code=11, out_name="preview_phone_v1_10.png", v110=True))
     print(build_phone_preview(version="1.12", version_code=13, out_name="preview_phone_v1_12.png", v112=True))
     print(build_phone_preview(version="1.13", version_code=14, out_name="preview_phone_v1_13.png", v113=True))
+    print(build_phone_preview(version="1.14", version_code=15, out_name="preview_phone_v1_14.png", v114=True))
     print(build_manual_dialog_preview())
     print(build_glasses_preview())

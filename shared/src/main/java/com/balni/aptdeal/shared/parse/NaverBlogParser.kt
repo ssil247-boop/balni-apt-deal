@@ -192,12 +192,57 @@ object NaverBlogParser {
         priceSpans(text).map { PriceMention(it.priceWon, it.sourceText) }.distinctBy { it.priceWon }
 
     /**
-     * 글에서 금액과 **그 위치**를 함께 뽑는다. (v1.12)
+     * v1.14 — **두리뭉실한 가격대·범위 표현**. (성실님 제보: 「부동산앱 매물검색시 블로그 등 부동산 동향으로
+     * 두리뭉실 6억대 이런글은 제외해」)
+     *
+     *  · 금액 뒤에 `대`·`원대`·`초반`·`중반`·`후반`·`초중반` 이 붙으면 단일 호가가 아니라 가격대 표현이다
+     *    — `6억대`, `6억원대`, `6억 5천대`, `6억 초반`, `6억 중반`, `6억 후반`, `6억 초중반`, `6억대 초반`
+     *  · `~`·`-` 로 두 금액을 이은 범위(`6억~7억`, `6~7억`, `6억-7억`)도 단일 호가가 아니다
+     *  · 반면 `6억 5,000만원`, `7.2억` 같은 확정 금액은 그대로 호가로 읽는다.
+     *
+     * `대` 뒤에 `비`·`출` 같은 다른 낱말이 오면(`6억 대비`, `6억 대출`) 가격대가 아니므로 막지 않는다.
+     */
+    private val VAGUE_PRICE_AFTER = Regex(
+        "^\\s*(?:만\\s*)?(?:원\\s*)?(?:" +
+            "대(?:입니다|이에요|이라서|이지만|인데|이고|이며|이면|이죠|에서|부터|까지|에는|에도|으로|" +
+                "라서|라고|라면|라도|이라|인|가|는|를|의|에|도|만|로)?(?![가-힣])" +
+                "|(?:초중반|초반|중반|후반|전반)" +
+                ")"
+    )
+
+    /** 금액 **앞**이 범위의 앞쪽 금액과 이어진 경우 — `6~7억` 의 `7억`, `6억~7억` 의 `7억` */
+    private val VAGUE_PRICE_BEFORE = Regex(
+        "\\d[\\d,.]*\\s*(?:억|만|천)?\\s*(?:[~\\-–—]|에서|부터)\\s*$"
+    )
+
+    /** 두 금액 사이만 범위 표시로 이어진 경우 — `6억~7억`, `6억 - 7억`, `6억부터 7억` */
+    private val PRICE_RANGE_GAP = Regex(
+        "^\\s*(?:만\\s*)?(?:원\\s*)?(?:[~\\-–—]|에서|부터)\\s*$"
+    )
+
+    /** 범위·가격대 판정을 위해 금액 앞뒤로 살펴볼 글자 수 */
+    private const val VAGUE_LOOKAHEAD = 16
+    private const val VAGUE_LOOKBEHIND = 24
+
+    /**
+     * 글에서 금액과 **그 위치**를 함께 뽑는다. (v1.12 → v1.14)
      *
      * 규칙은 [extractPrices] 와 같다 — 금액 뒤에 '만원/억' 이 붙은 것만, 앞 문맥이 전세·보증금·대출이면 뺀다.
+     * v1.14 — `6억대`·`6억 초중반`·`6~7억` 같은 **가격대·범위 표현은 호가에서 뺀다**.
      * 위치는 원문 [text] 기준 글자 index 다(가운데 `\u00A0` 만 공백으로 바꾼 문자열에서 잰다).
      */
-    fun priceSpans(text: String): List<PriceSpan> {
+    fun priceSpans(text: String): List<PriceSpan> =
+        scanPriceSpans(text).filter { !it.second }.map { it.first }
+
+    /**
+     * v1.14 — 글에 적힌 **가격대·범위 표현**의 금액들 (`6억대` → 600,000,000원, `6억~7억` → 6억·7억).
+     * 호가로 쓰지 않으며, 왜 빠졌는지 안내·검증([AgencyListingFilter.verifyPrice])에만 쓴다.
+     */
+    fun vaguePriceSpans(text: String): List<PriceSpan> =
+        scanPriceSpans(text).filter { it.second }.map { it.first }
+
+    /** 금액 스캔 한 번 — (금액, 가격대·범위 표현 여부) (v1.14) */
+    private fun scanPriceSpans(text: String): List<Pair<PriceSpan, Boolean>> {
         if (text.isBlank()) return emptyList()
         val normalized = text.replace('\u00A0', ' ')
         val spans = ArrayList<PriceSpan>()
@@ -233,7 +278,22 @@ object NaverBlogParser {
                 addSpan(spans, man * 10_000L, m.range.first, m.range.last + 1, m.value)
             }
         }
-        return spans
+        if (spans.isEmpty()) return emptyList()
+        // v1.14 — 가격대(`6억대`·`6억 초중반`)·범위(`6억~7억`·`6~7억`) 표현이면 호가로 보지 않는다
+        return spans.mapIndexed { i, span ->
+            val after = normalized.substring(span.end, minOf(normalized.length, span.end + VAGUE_LOOKAHEAD))
+            val before = normalized.substring(maxOf(0, span.start - VAGUE_LOOKBEHIND), span.start)
+            var vague = VAGUE_PRICE_AFTER.containsMatchIn(after) || VAGUE_PRICE_BEFORE.containsMatchIn(before)
+            if (!vague && i > 0) {
+                val gap = normalized.substring(spans[i - 1].end, span.start)
+                if (PRICE_RANGE_GAP.matches(gap)) vague = true
+            }
+            if (!vague && i < spans.lastIndex) {
+                val gap = normalized.substring(span.end, spans[i + 1].start)
+                if (PRICE_RANGE_GAP.matches(gap)) vague = true
+            }
+            span to vague
+        }
     }
 
     /**

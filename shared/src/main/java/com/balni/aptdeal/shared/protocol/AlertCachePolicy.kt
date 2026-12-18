@@ -34,6 +34,11 @@ import com.balni.aptdeal.shared.parse.AgencyListingFilter
  * 카드(과거 실거래가·개인 블로거·여러 단지 모음 글에서 만든 호가)가 남아 있고, 10% 이상인데 정밀 검증을
  * 거치지 않은 카드도 있다. 형식 **7** 로 올려 첫 실행에 통째로 비우고, 읽을 때도
  * **10% 이상인데 작성 중개소가 없는 호가 카드**는 화면으로 내보내지 않는다.
+ *
+ * v1.14 — **시장 동향·시황 브리핑 글과 `6억대`·`6억 초중반`·`6~7억` 같은 가격대·범위 표현**을 차단한다.
+ * v1.13 이하 캐시에는 공인중개사가 쓴 시장 동향 글(`삼송동부동산, 2026년 12월 … 시장 동향`)이나
+ * `6억대` 같은 두리뭉실한 가격대를 호가로 읽어 만든 오탐 카드가 남아 있을 수 있어 형식 **8** 로 올려
+ * 첫 실행 때 통째로 비운다.
  */
 object AlertCachePolicy {
 
@@ -58,12 +63,15 @@ object AlertCachePolicy {
     /** 작성 중개소(`agency`)가 들어가고, 10% 이상은 정밀 검증을 거친 형식 — v1.12 */
     const val FORMAT_AGENCY_VERIFIED = 7
 
+    /** 시장 동향·시황 브리핑 글 · 가격대·범위(`6억대`·`6~7억`) 호가 차단 — v1.14 */
+    const val FORMAT_TREND_AND_PRICE_BAND = 8
+
     /** 지금 앱이 쓰는 형식 */
-    const val FORMAT_CURRENT = FORMAT_AGENCY_VERIFIED
+    const val FORMAT_CURRENT = FORMAT_TREND_AND_PRICE_BAND
 
     /** 예전 캐시를 지웠을 때 사용자에게 보여 주는 안내 */
     const val PURGE_NOTICE =
-        "예전 버전에서 찾은 후보(중개소 확인 전·과거 실거래가·출처 없는 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 공인중개사·직거래 단일 매매 글만 다시 찾아 주세요"
+        "예전 버전에서 찾은 후보(시장 동향·가격대(6억대·6~7억) 글·중개소 확인 전·과거 실거래가·출처 없는 카드)는 지웠습니다 — 「지금 한 번 스캔」으로 공인중개사·직거래 단일 매매 글만 다시 찾아 주세요"
 
     /** 저장된 형식이 낮고 남은 알림이 있으면 통째로 비운다. */
     fun shouldPurge(storedFormat: Int, alertCount: Int): Boolean =

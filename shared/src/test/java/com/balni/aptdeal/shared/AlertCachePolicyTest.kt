@@ -40,9 +40,12 @@ class AlertCachePolicyTest {
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_QUOTE_ONLY, 2))
         // v1.12 — 작성 중개소 표식: 중개소 확인 전 카드(형식 6)도 첫 실행 때 한 번 더 비운다
         assertEquals(AlertCachePolicy.FORMAT_AGENCY_VERIFIED, 7)
-        assertEquals(7, AlertCachePolicy.FORMAT_CURRENT)
         assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_SOURCE_LINK, 2))
-        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_AGENCY_VERIFIED, 2))
+        // v1.14 — 시장 동향·가격대(6억대·6~7억) 글 차단: 형식 7 캐시(동향 글 오탐 카드)도 첫 실행 때 비운다
+        assertEquals(AlertCachePolicy.FORMAT_TREND_AND_PRICE_BAND, 8)
+        assertEquals(8, AlertCachePolicy.FORMAT_CURRENT)
+        assertTrue(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_AGENCY_VERIFIED, 2))
+        assertFalse(AlertCachePolicy.shouldPurge(AlertCachePolicy.FORMAT_TREND_AND_PRICE_BAND, 2))
     }
 
     @Test
